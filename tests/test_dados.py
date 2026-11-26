@@ -20,6 +20,9 @@ from src.contratos import validar_parquet
 from src.dados.gerar import gerar_arquivos_base
 from src.dados.texto import (
     consulta_cita_titulo,
+    contem_entidade_html,
+    contem_marca_html,
+    limpar_html,
     limpar_titulo,
     normalizar_texto,
     remover_sufixo_plataforma,
@@ -45,6 +48,53 @@ def _texto_valido(prefixo: str) -> str:
     )
     assert len(base) >= config.TAMANHO_MIN_CONSULTA
     return base
+
+
+# ---------------------------------------------------------------------------
+# Testes de limpeza de HTML (src/dados/texto.py)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("bruto", "esperado"),
+    [
+        ("Line one<br />Line two<br>Line three", "Line one Line two Line three"),
+        ("<p>Intro</p><b>Bold</b> and <i>italic</i>", "Intro Bold and italic"),
+        (
+            'See <a href="https://example.com" target="_blank">details</a> now.',
+            "See details now.",
+        ),
+        ("<ul><li>Item 1</li><li>Item 2</li></ul>", "Item 1 Item 2"),
+        ("Hidden <!-- comment --> text", "Hidden text"),
+        ("Tom &amp; Jerry &#34;Edition&#34; &apos;99 &copy;", 'Tom & Jerry "Edition" \'99 ©'),
+        ("Hello.&Nbsp;  World\n\t&nbsp;again!", "Hello. World again!"),
+        # Não apagar usos de "<" que não sejam marca HTML
+        ("I love this game <3", "I love this game <3"),
+        ("Score a < b and c > d", "Score a < b and c > d"),
+        ("Wait &lt;3 and &lt;$40 for &lt;10 year olds", "Wait <3 and <$40 for <10 year olds"),
+        ("Is <Infinite Stratos> 2 Ignition Hearts", "Is <Infinite Stratos> 2 Ignition Hearts"),
+        ("Arrows <> and &lt;link> stay literal", "Arrows <> and <link> stay literal"),
+        ("Impact &drop; protection", "Impact &drop; protection"),
+        ("", ""),
+    ],
+)
+def test_limpar_html(bruto: str, esperado: str) -> None:
+    assert limpar_html(bruto) == esperado
+
+
+def test_detectores_marca_e_entidade_html() -> None:
+    assert contem_marca_html("Hello<br />world")
+    assert contem_marca_html('<a href="x">ok</a>')
+    assert not contem_marca_html("Love it <3")
+    assert not contem_marca_html("a < b and c > d")
+    assert not contem_marca_html("Is <Infinite Stratos> 2")
+
+    assert contem_entidade_html("Tom &amp; Jerry")
+    assert contem_entidade_html("Quote &#34;hi&#34;")
+    assert contem_entidade_html("Space&Nbsp;here")
+    assert contem_entidade_html("Love &lt;3")
+    assert not contem_entidade_html("Impact &drop; protection")
+    assert not contem_entidade_html("Plain text without entities")
 
 
 # ---------------------------------------------------------------------------
@@ -79,6 +129,7 @@ def test_normalizar_e_limpar_titulo() -> None:
     assert limpar_titulo("Grand Theft Auto: San Andreas - PlayStation 2") == (
         "grand theft auto san andreas"
     )
+    assert limpar_titulo("<b>Ratchet &amp; Clank</b> - PlayStation 4") == "ratchet clank"
     assert limpar_titulo("") == ""
 
 
@@ -90,6 +141,11 @@ def test_consulta_cita_titulo() -> None:
     assert consulta_cita_titulo(
         "I loved playing assassins creed brotherhood on my weekend.",
         "Assassin's Creed: Brotherhood (Xbox 360)",
+    )
+    # Marca HTML entre palavras do título não impede detecção após limpeza
+    assert consulta_cita_titulo(
+        "Played Chrono<br />Quest all night &amp; loved it!",
+        "Chrono Quest - PlayStation 4",
     )
     # Título curto não pode casar dentro de outra palavra ("gun" em "begun")
     assert not consulta_cita_titulo(
@@ -125,12 +181,12 @@ def _criar_base_sintetica(dir_raw: Path, *, compactado: bool = False) -> None:
     ts_pos_corte = config.TS_FIM_TESTE  # deve ser descartado do teste
 
     meta = [
-        # Jogo 1: conhecido no treino, com features, description, MAIN image e preço numérico
+        # Jogo 1: conhecido no treino, com HTML e entidades em title/features/description
         {
             "parent_asin": "GAME_A",
-            "title": "Chrono Quest - PlayStation 4 [Digital Code]",
-            "features": ["Open world RPG", "Co-op mode"],
-            "description": ["Explore ancient ruins and defeat bosses."],
+            "title": "Chrono &amp; Quest - PlayStation 4 [Digital Code]",
+            "features": ["<b>Open world</b> RPG", "Co-op&Nbsp;mode"],
+            "description": ["<p>Explore ancient ruins</p><br />and defeat bosses."],
             "price": "39.99",
             "images": [
                 {"variant": "PT01", "large": "https://img.invalid/pt01.jpg"},
@@ -139,10 +195,10 @@ def _criar_base_sintetica(dir_raw: Path, *, compactado: bool = False) -> None:
             "categories": ["Video Games", "PlayStation 4", "Games"],
         },
         # Jogo 2: empate em n_treino com GAME_A (testa desempate por parent_asin)
-        # Sem features nem description -> texto = só título; preço não numérico
+        # Sem features nem description -> texto = só título; preço não numérico; uso literal <...>
         {
             "parent_asin": "GAME_B",
-            "title": "Speed Drift (PC)",
+            "title": "Speed <Drift> (PC)",
             "features": [],
             "description": [],
             "price": "from 19.99",
@@ -203,10 +259,14 @@ def _criar_base_sintetica(dir_raw: Path, *, compactado: bool = False) -> None:
 
     texto_vazado = _texto_valido("Duplicate text across train and test for U1 on GAME_A.")
     texto_empate_ts = _texto_valido("Same timestamp duplicate with different ratings for U2.")
+    # Texto com >= 100 chars no original por causa de <br />, mas < 100 após limpeza de HTML.
+    # Deve permanecer nas consultas porque o filtro de 100 chars é aplicado ANTES da limpeza.
+    texto_encolhe_pos_html = "Great puzzle game!" + "<br />" * 14 + " Loved it &lt;3"
+    assert len(texto_encolhe_pos_html) >= config.TAMANHO_MIN_CONSULTA
+    assert len(limpar_html(texto_encolhe_pos_html)) < config.TAMANHO_MIN_CONSULTA
 
     reviews = [
         # --- TREINO ---
-        # U1 avalia GAME_A no treino (nota 5)
         {
             "user_id": "U1",
             "parent_asin": "GAME_A",
@@ -215,8 +275,7 @@ def _criar_base_sintetica(dir_raw: Path, *, compactado: bool = False) -> None:
             "timestamp": ts_treino_1,
             "text": texto_vazado,
         },
-        # U2 avalia GAME_A no treino com duplicata exata no mesmo timestamp e notas diferentes (3 e 5)
-        # Deve manter a de menor nota (3)!
+        # Duplicata exata no mesmo timestamp e notas diferentes (3 e 5): mantém nota 3
         {
             "user_id": "U2",
             "parent_asin": "GAME_A",
@@ -260,23 +319,23 @@ def _criar_base_sintetica(dir_raw: Path, *, compactado: bool = False) -> None:
             "text": _texto_valido("Accessory review should not enter queries."),
         },
         # --- VALIDAÇÃO ---
-        # Consulta válida na validação: cita título de GAME_A, item conhecido
+        # Consulta válida na validação: cita título com HTML/entidade no meio ("Chrono<br />&amp; Quest")
         {
             "user_id": "U5",
             "parent_asin": "GAME_A",
             "asin": "A1",
             "rating": 5.0,
             "timestamp": ts_val_1,
-            "text": _texto_valido("Chrono Quest amazed me from start to finish!"),
+            "text": _texto_valido("Chrono<br />&amp; Quest amazed me from start to finish &lt;3"),
         },
-        # Consulta válida na validação: item novo (GAME_C), sem citar título
+        # Consulta válida na validação: item novo (GAME_C), sem citar título, com "a < b"
         {
             "user_id": "U6",
             "parent_asin": "GAME_C",
             "asin": "C1",
             "rating": 4.0,
             "timestamp": ts_val_2,
-            "text": _texto_valido("Spooky horror atmosphere with smart puzzles."),
+            "text": _texto_valido("Spooky horror where price a < b and smart puzzles shine."),
         },
         # Curta (< 100 chars): 99 caracteres -> excluída das consultas
         {
@@ -315,14 +374,14 @@ def _criar_base_sintetica(dir_raw: Path, *, compactado: bool = False) -> None:
             "timestamp": ts_test_1 + 100,
             "text": _texto_valido("Different text from the same user on the same game."),
         },
-        # Duplicata dentro do próprio teste (U9, GAME_C, mesmo texto): fica só a mais antiga
+        # Duplicata dentro do próprio teste (U9, GAME_C, mesmo texto com <br />): fica só a mais antiga
         {
             "user_id": "U9",
             "parent_asin": "GAME_C",
             "asin": "C1",
             "rating": 5.0,
             "timestamp": ts_test_1 + 200,
-            "text": _texto_valido("Silent Echoes is terrifying and brilliantly paced."),
+            "text": _texto_valido("Silent<br />Echoes is terrifying and brilliantly paced."),
         },
         {
             "user_id": "U9",
@@ -330,16 +389,16 @@ def _criar_base_sintetica(dir_raw: Path, *, compactado: bool = False) -> None:
             "asin": "C2",
             "rating": 4.0,
             "timestamp": ts_test_1 + 300,
-            "text": _texto_valido("Silent Echoes is terrifying and brilliantly paced."),
+            "text": _texto_valido("Silent<br />Echoes is terrifying and brilliantly paced."),
         },
-        # Exatamente 100 caracteres no limite do corte (TS_FIM_TESTE - 1), jogo sem título
+        # >= 100 chars antes da limpeza de HTML, < 100 após limpeza -> DEVE ficar!
         {
             "user_id": "U10",
             "parent_asin": "GAME_D",
             "asin": "D1",
             "rating": 4.0,
             "timestamp": ts_test_2,
-            "text": "a" * 100,
+            "text": texto_encolhe_pos_html,
         },
         # --- PÓS-CORTE (>= TS_FIM_TESTE): não pode entrar em consultas_test ---
         {
@@ -375,12 +434,14 @@ def test_gerar_arquivos_base_regras_completas(tmp_path: Path) -> None:
     assert list(catalogo["parent_asin"]) == ["GAME_A", "GAME_B", "GAME_C", "GAME_D"]
     cat_idx = catalogo.set_index("parent_asin")
 
-    # Texto: título + features + description, fallback só título
+    # Título e texto limpos de HTML/entidades, preservando <Drift>
+    assert cat_idx.loc["GAME_A", "titulo"] == "Chrono & Quest - PlayStation 4 [Digital Code]"
     assert cat_idx.loc["GAME_A", "texto"] == (
-        "Chrono Quest - PlayStation 4 [Digital Code] "
+        "Chrono & Quest - PlayStation 4 [Digital Code] "
         "Open world RPG Co-op mode Explore ancient ruins and defeat bosses."
     )
-    assert cat_idx.loc["GAME_B", "texto"] == "Speed Drift (PC)"
+    assert cat_idx.loc["GAME_B", "titulo"] == "Speed <Drift> (PC)"
+    assert cat_idx.loc["GAME_B", "texto"] == "Speed <Drift> (PC)"
     assert cat_idx.loc["GAME_D", "titulo"] == ""
     assert cat_idx.loc["GAME_D", "texto"] == "Puzzle mode"
 
@@ -397,13 +458,10 @@ def test_gerar_arquivos_base_regras_completas(tmp_path: Path) -> None:
     assert relatorio.jogos_preco_nao_numerico == 2
 
     # Estatísticas de treino: só treino deduplicado
-    # GAME_A: U1 (nota 5) + U2 (desempate manteve nota 3) -> n=2, média=4.0
     assert cat_idx.loc["GAME_A", "n_reviews_treino"] == 2
     assert cat_idx.loc["GAME_A", "nota_media_treino"] == pytest.approx(4.0)
-    # GAME_B: U3 (nota 4) + U4 (nota 5) -> n=2, média=4.5
     assert cat_idx.loc["GAME_B", "n_reviews_treino"] == 2
     assert cat_idx.loc["GAME_B", "nota_media_treino"] == pytest.approx(4.5)
-    # GAME_C e GAME_D: sem treino -> n=0, nota_media=NaN
     assert cat_idx.loc["GAME_C", "n_reviews_treino"] == 0
     assert pd.isna(cat_idx.loc["GAME_C", "nota_media_treino"])
     assert cat_idx.loc["GAME_D", "n_reviews_treino"] == 0
@@ -414,18 +472,22 @@ def test_gerar_arquivos_base_regras_completas(tmp_path: Path) -> None:
     assert list(popularidade["n_treino"]) == [2, 2]
     assert list(popularidade["posicao"]) == [1, 2]
 
-    # Validação: 2 consultas válidas (GAME_A conhecido + cita título; GAME_C novo + não cita)
+    # Validação: 2 consultas válidas com texto limpo e <3 / "a < b" preservados
     assert len(val) == 2
     assert list(val["parent_asin"]) == ["GAME_A", "GAME_C"]
     assert list(val["item_novo"]) == [False, True]
     assert list(val["cita_titulo"]) == [True, False]
     assert list(val["query_id"]) == ["val_00000", "val_00001"]
+    assert "<br" not in val.iloc[0]["texto"]
+    assert "Chrono & Quest" in val.iloc[0]["texto"]
+    assert "<3" in val.iloc[0]["texto"]
+    assert "a < b" in val.iloc[1]["texto"]
 
     # Teste:
     # - texto_vazado de U1 removido (ficou no treino)
     # - texto diferente de U1 em GAME_A mantido
-    # - duplicata de U9 em GAME_C reduzida a 1 (manteve a mais antiga, nota 5)
-    # - U10 em GAME_D com 100 chars no limite do corte mantido (cita_titulo=False pois título vazio)
+    # - duplicata de U9 em GAME_C reduzida a 1, <br /> limpo -> "Silent Echoes" detectado
+    # - U10 em GAME_D mantido mesmo ficando < 100 chars após limpar <br />
     # - U11 pós-corte descartado
     assert len(test) == 3
     assert list(test["parent_asin"]) == ["GAME_A", "GAME_C", "GAME_D"]
@@ -433,6 +495,9 @@ def test_gerar_arquivos_base_regras_completas(tmp_path: Path) -> None:
     assert list(test["item_novo"]) == [False, True, True]
     assert list(test["cita_titulo"]) == [False, True, False]
     assert list(test["query_id"]) == ["test_00000", "test_00001", "test_00002"]
+    assert "<br" not in test.iloc[1]["texto"]
+    assert test.iloc[2]["texto"] == "Great puzzle game! Loved it <3"
+    assert len(test.iloc[2]["texto"]) < config.TAMANHO_MIN_CONSULTA
 
     # Conferência de contagens do relatório
     assert relatorio.itens_meta_total == 7
@@ -442,8 +507,10 @@ def test_gerar_arquivos_base_regras_completas(tmp_path: Path) -> None:
     assert relatorio.reviews_jogos_depois_dedup == 12
     assert relatorio.reviews_jogos_removidas_dedup == 3
     assert relatorio.reviews_jogos_descartadas_pos_corte == 1
+    assert relatorio.consultas_val_menor_100_pos_html == 0
     assert relatorio.consultas_test_antes_dedup_ate_corte == 5
     assert relatorio.consultas_test == 3
+    assert relatorio.consultas_test_menor_100_pos_html == 1
     assert relatorio.duplicatas_chave_apos_dedup == 0
     assert "Relatório de geração" in relatorio.resumo_texto()
 
