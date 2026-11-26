@@ -21,7 +21,7 @@ Status: ⬜ a fazer · 🟦 em andamento · ✅ integrada · ⛔ bloqueada. Só 
 
 | ID | Tarefa | Depende de | Onda | Prazo | Quem | Status |
 |---|---|---|---|---|---|---|
-| T00 | Fundação: config, contratos, fixtures | — | 0 | 26/11 | agente (sozinho) | ⬜ |
+| T00 | Fundação: config, contratos, fixtures | — | 0 | 26/11 | agente (sozinho) | ✅ |
 | T01 | Arquivos base | T00 | 1 | 27/11 | agente | ⬜ |
 | T02 | Popularidade, TF-IDF e BM25 | T00 (rodar: T01) | 1 | 27/11 | agente | ⬜ |
 | T03 | Métricas | T00 | 1 | 28/11 | agente | ⬜ |
@@ -68,6 +68,12 @@ Ondas: tarefas da mesma onda rodam em paralelo, cada uma em seu *worktree*. A on
 `item_novo` = item sem nenhuma review no treino. `nota_media_treino` e popularidade usam **só o treino**.
 
 ---
+
+## Ajustes de 26/11
+
+- Sem foco em embeddings por enquanto: só o necessário para a atividade. `torch` e `sentence-transformers` **não** são instalados; ficam em `requirements-neural.txt`.
+- Workers: agentes Antigravity no Orca, com modelo e *effort* por tarefa.
+- Arquivos `vetores/*_ids.parquet` têm uma única coluna, `id` (avisar o Italo).
 
 ## T00 — Fundação
 

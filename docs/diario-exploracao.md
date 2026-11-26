@@ -148,3 +148,10 @@ Fonte dos números: `scripts/consultas_comentarios_professora.py` e `scripts/con
 - Vi (`scripts/consulta_pares_repetidos.py`, base completa) que **21.257 pares usuário-jogo** (1,4% de 1.477.509) têm mais de uma linha, e 104 deles cruzam treino, validação ou teste. Em 14.532 a cópia é exata (texto, nota e data); em 1.382 muda só a data (1.381 entre variantes diferentes, mediana de cerca de 50 s); em 33 o texto é igual e a nota muda; **5.310 têm textos diferentes**, todos de `asin` diferentes, 1.350 com nota diferente e 2.121 com 30 dias ou mais de intervalo.
 - Vi o efeito nas consultas de teste: 12.227 sem deduplicar, **12.085 removendo só texto repetido** e 12.008 mantendo só a primeira avaliação do par.
   → **Decidimos** (Matheus, 26/11) remover só o texto repetido por `(user_id, parent_asin, text)`, mantendo o mais antigo, antes da divisão. **Substitui** a decisão de 12/11 de deduplicar por par. As consultas de referência passam a ser **12.085**. Limite: um par pode aparecer no treino e no teste com textos diferentes; rever a regra se houver recomendação por histórico ou ajuste fino com esses pares. *(seções 2, 7)*
+
+## 2026-11-26 — Fundação do código (T00)
+
+- Vi pouco espaço livre em disco (cerca de 7 GB na instalação) e que `sentence-transformers` traria PyTorch e bibliotecas CUDA.
+  → **Decidimos** (Matheus, 26/11) não focar em embeddings por enquanto: `requirements.txt` fica só com dependências de CPU e as neurais vão para `requirements-neural.txt`, sem instalar. *(seção 3)*
+- Vi que o contrato dos vetores não nomeava a coluna dos arquivos de IDs.
+  → **Decidimos** usar a coluna `id` em `vetores/*_ids.parquet`, para catálogo e consultas. **Precisamos** avisar o Italo. *(seções 3, 4)*

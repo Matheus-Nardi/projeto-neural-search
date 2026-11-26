@@ -11,7 +11,7 @@ As decisões sobre dados (catálogo, consultas, relevância, divisão temporal) 
 
 - Exploração e decisões sobre os dados: praticamente fechadas.
 - Esqueleto criado (`src/`, `artefatos/`, `.gitignore`, `README.md`) e Git no branch `main` com o commit inicial, **ainda sem remoto**. Os arquivos gerados em parquet ficam em `artefatos/`.
-- Nenhuma funcionalidade do plano está implementada.
+- Fundação do código pronta (T00); nenhuma funcionalidade da demo ou do experimento ainda.
 - O Italo tem trabalho de motor neural na máquina dele (a seção 5 do Documento de Escopo cita TF-IDF, BM25, BGE-M3, Qdrant e testes com parte dos dados). **Ainda não recebido nem conferido.**
 - A mensagem de alinhamento para o Italo foi redigida; a resposta dele está pendente.
 
@@ -90,12 +90,8 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 
 ## Próximo passo
 
-Aguardando o **"pode ir"** do Matheus para:
-
-1. Criar a estrutura e iniciar o Git (`raw/`, `.venv/` e parquet no `.gitignore`).
-2. Escrever o script de `catalogo`, `consultas` e `popularidade`, com a deduplicação confirmada e o corte de março.
-3. Conferir as contagens contra o diário.
-4. Registrar as decisões no diário (seções 2 e 3).
+- **Feito (26/11):** T00 integrada no `main` (`config.py`, `contratos.py`, fixtures; 15 testes passando).
+- **A seguir:** onda 1 de `tarefas.md` (T01, T02, T03 e T04; depois T05 e D01).
 
 ## Pendências
 
