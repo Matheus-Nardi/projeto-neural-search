@@ -183,3 +183,9 @@ Fonte dos números: `scripts/consultas_comentarios_professora.py` e `scripts/con
   → **Decidimos** (Matheus, 26/11) limpar as marcas nos textos do catálogo e das consultas, depois da deduplicação e do filtro de 100 caracteres, para não mudar o conjunto de consultas. *(seções 2, 3)*
 - Vi que é preciso fixar a régua antes dos primeiros resultados.
   → **Decidimos** (Matheus, 26/11), por enquanto, **Recall@100** (geração de candidatos) e **NDCG@10** (ranking) como métricas principais; as demais são de apoio. Uma troca só com justificativa registrada e antes de olhar o teste. *(seções 5, 7)*
+
+## 2026-11-26 — Resultado da limpeza de HTML (conferido na integração)
+
+- Vi, comparando os arquivos antes e depois, que só mudaram `titulo` (79 itens), `texto` do catálogo (5.009) e das consultas (4.620 na validação, 3.680 no teste). Parte das mudanças é só normalização de espaços. IDs, contagens, segmentos e popularidade ficaram iguais. Sobrou 1 texto do catálogo com marca.
+- Vi que **40 consultas de validação e 42 de teste** ficaram com menos de 100 caracteres depois da limpeza.
+  → **Decidimos** mantê-las, pois o filtro vale sobre o texto original. Descrever assim na seção 2. *(seção 2)*

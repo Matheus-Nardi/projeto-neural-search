@@ -91,7 +91,7 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 ## Próximo passo
 
 - **Feito (26/11):** T00, T01 e T03 integradas no `main`; arquivos base em `artefatos/`.
-- **Decidido:** limpar o HTML dos textos (em andamento); Recall@100 e NDCG@10 como métricas principais, por enquanto.
+- **Decidido:** limpar o HTML dos textos (feito); Recall@100 e NDCG@10 como métricas principais, por enquanto.
 - **A seguir:** T02 (popularidade, TF-IDF e BM25) e T04 (loja); enviar os arquivos base ao Italo.
 
 ## Pendências
