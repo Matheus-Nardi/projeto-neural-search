@@ -174,3 +174,12 @@ Fonte dos números: `scripts/consultas_comentarios_professora.py` e `scripts/con
   → Adotou-se suavização de Laplace: p(i) = (n + 1) / (T + N). A diversidade usa vetores TF-IDF do catálogo, independentes dos modelos comparados. *(seção 5)*
 - Vi, em teste de sanidade com ranking **sorteado** sobre a validação real (não é resultado do experimento), Recall@100 de 0,19% [0,12%; 0,27%], compatível com o acaso esperado de 0,21%. A avaliação levou 18 s, com pico de 854 MB.
   → A avaliação cabe nesta máquina. *(seção 5)*
+- Vi que o 5º jogo mais popular no treino é "American Sniper: The Autobiography...", um título de livro (5.974 reviews), com categoria `Games` (`popularidade.parquet` cruzado com o catálogo).
+  → **Precisamos** conferir o item e citá-lo como exemplo de ruído do catálogo, que afeta o baseline de popularidade. *(seção 7)*
+
+## 2026-11-26 — Limpeza de HTML e métricas principais
+
+- Vi marcas HTML nos textos das consultas e do catálogo.
+  → **Decidimos** (Matheus, 26/11) limpar as marcas nos textos do catálogo e das consultas, depois da deduplicação e do filtro de 100 caracteres, para não mudar o conjunto de consultas. *(seções 2, 3)*
+- Vi que é preciso fixar a régua antes dos primeiros resultados.
+  → **Decidimos** (Matheus, 26/11), por enquanto, **Recall@100** (geração de candidatos) e **NDCG@10** (ranking) como métricas principais; as demais são de apoio. Uma troca só com justificativa registrada e antes de olhar o teste. *(seções 5, 7)*

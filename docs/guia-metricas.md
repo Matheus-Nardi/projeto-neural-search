@@ -104,6 +104,6 @@ Vale para o classificador de jogo/não jogo do diário, não para a busca.
 
 A acurácia pode esconder um desequilíbrio entre os dois tipos de erro, como o diário registrou.
 
-## Métricas principais (proposta, ainda não decidida)
+## Métricas principais (decididas em 26/11, por enquanto)
 
-**Recall@100** para geração de candidatos e **NDCG@10** para ranking, escolhidas antes de ver os resultados. *(seções 5 e 7)*
+**Recall@100** para geração de candidatos e **NDCG@10** para ranking; as demais são de apoio. Uma troca só com justificativa registrada e antes de olhar o teste. *(seções 5 e 7)*

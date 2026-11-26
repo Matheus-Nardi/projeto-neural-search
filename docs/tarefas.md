@@ -75,6 +75,9 @@ Ondas: tarefas da mesma onda rodam em paralelo, cada uma em seu *worktree*. A on
 - Workers: agentes Antigravity no Orca, com modelo e *effort* por tarefa.
 - Arquivos `vetores/*_ids.parquet` têm uma única coluna, `id` (avisar o Italo).
 
+- Textos do catálogo e das consultas sem marcas HTML (limpeza depois da deduplicação e do filtro de tamanho).
+- Métricas principais, por enquanto: Recall@100 e NDCG@10.
+
 ## T00 — Fundação
 
 **Objetivo:** deixar prontas as peças comuns para as demais tarefas rodarem em paralelo sem conflito.
