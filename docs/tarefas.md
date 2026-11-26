@@ -31,7 +31,7 @@ Status: ⬜ a fazer · 🟦 em andamento · ✅ integrada · ⛔ bloqueada. Só 
 | T06 | Importar o motor neural | I01 | 2 | 29/11 | agente | ⬜ |
 | T07 | Busca híbrida (RRF) | T02 (rodar: T06) | 2 | 29/11 | agente | ⬜ |
 | T08 | Web: comparar e métricas | T03, T04 | 2 | 29/11 | agente | ⬜ |
-| T09 | Modo "sem cola" | T02, T03 | 2 | 29/11 | agente | ⬜ |
+| T09 | Modo "sem cola" | T02, T03 | 2 | 29/11 | agente | ✅ |
 | T10 | Web: controle de ANN | T04, T05 (final: T06) | 3 | 30/11 | agente | ⬜ |
 | T11 | Rodada oficial de resultados | T03, T07, T09, T06 | 3 | 30/11 | agente (sozinho) | ⬜ |
 | T12 | Docker: web e Qdrant | T04 (neural: T06) | 3 | 30/11 | agente | ⬜ |

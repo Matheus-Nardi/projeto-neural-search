@@ -97,6 +97,10 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 - **Feito (26/11):** BM25 e TF-IDF ajustados na validação e adotados (Recall@100: BM25 0,381; TF-IDF 0,360).
 
 - **Feito (26/11):** T14, página de detalhes com a explicação léxica (substitui o link para a Amazon).
+- **Feito (26/11):** acabamento visual da loja (`src/web/static/polimento.css`, fonte Figtree local): topo em uma linha, destaque com capas, cards novos, método em botões e as 3 palavras que mais pesaram em cada resultado.
+- **Feito (26/11):** página de detalhes simplificada: método usado na busca em destaque, barra com a composição do score por termo (mesma cor no texto), cálculos e comparação recolhidos.
+
+- **Feito (26/11):** T09, modo "sem cola" na validação (nas 456 consultas que citam o título, Recall@100 do BM25 cai de 0,888 para 0,386; na validação inteira, de 0,381 para 0,365).
 
 ## Pendências
 
@@ -104,6 +108,4 @@ Sugestões aguardando avaliação e próximas tarefas: [`pendencias.md`](pendenc
 
 - Italo: modelos usados (BGE-M3? BLaIR?), embeddings completos ou amostra, BM25/TF-IDF já feitos?
 - Confirmar com a professora se a demo conta para a nota.
-- Corrigir na seção 2: os 3.776 jogos vieram do classificador por n-gramas de caracteres (92,8%), não do de palavras (93,3%).
-- Seção 2: alguns números (30,7% de itens novos, 370 mil reviews, 1,9% com título) são do teste completo, anterior ao corte de março/2023.
 - Documento de Escopo, seção 5: trocar o exemplo em português por um real e incluir o baseline de popularidade.
