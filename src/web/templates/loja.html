@@ -1,38 +1,42 @@
 {% extends "base.html" %}
 
 {% block conteudo %}
-<section class="bloco-cabecalho-secao">
-  <div>
-    <h1 class="titulo-secao">Jogos mais populares no treino</h1>
-    <p class="subtitulo-secao">
-      Ordenados pelo volume de avaliações no conjunto de treino
-      ({{ "popularidade.parquet real" if popularidade_real else "dados de teste sintéticos" }}).
-      Exibindo {{ populares | length }} jogos.
-    </p>
+<section class="destaque-loja">
+  <div class="destaque-texto">
+    <h1>{{ total_jogos | inteiro_fmt }} jogos. Diga o que você quer jogar.</h1>
+    <p>Descreva com suas palavras, em inglês, ou comece por um destes:</p>
     <div class="atalhos-consulta">
-      <span>Testar busca rápida:</span>
       {% for exemplo in exemplos_consulta %}
-      <a class="chip-consulta" href="/buscar?q={{ exemplo | urlencode }}&metodo={{ metodo_selecionado | urlencode }}">
-        {{ exemplo }}
-      </a>
+      <a class="chip-consulta" href="/buscar?q={{ exemplo | urlencode }}&metodo={{ metodo_selecionado | urlencode }}">{{ exemplo }}</a>
       {% endfor %}
     </div>
   </div>
-
-  <div class="controles-limite" aria-label="Quantidade de jogos exibidos">
-    {% for qtd in (12, 24, 48, 96) %}
-    <a href="/?limite={{ qtd }}" class="btn-secundario {% if limite == qtd %}ativo{% endif %}">
-      Top {{ qtd }}
-    </a>
+  <div class="leque" aria-hidden="true">
+    {% for item in (populares | selectattr("imagem") | rejectattr("categoria_suspeita") | list)[:5] %}
+    <img src="{{ item.imagem }}" alt="" style="--i: {{ loop.index0 - 2 }}">
     {% endfor %}
   </div>
 </section>
 
+<div class="titulo-prateleira">
+  <div>
+    <h2 class="titulo-secao">Os mais avaliados</h2>
+    <p class="subtitulo-secao">
+      {% if popularidade_real %}Vitrine inicial com popularidade real do treino.{% else %}Vitrine inicial usando dados sintéticos de demonstração.{% endif %}
+    </p>
+  </div>
+  <div class="segmentado" aria-label="Quantidade de jogos exibidos">
+    {% for qtd in (12, 24, 48, 96) %}
+    <a href="/?limite={{ qtd }}" class="{% if limite == qtd %}ativo{% endif %}">Top {{ qtd }}</a>
+    {% endfor %}
+  </div>
+</div>
+
 {% if populares %}
 <section class="grade-jogos" aria-label="Catálogo de jogos populares">
   {% for item in populares %}
-  {% set badge_posicao = "#" ~ item.posicao_pop ~ " popular" %}
-  {% set badge_extra = (item.n_treino | inteiro_fmt) ~ " reviews no treino" %}
+  {% set posicao = item.posicao_pop %}
+  {% set relevancia = none %}
   {% include "partials/card_jogo.html" %}
   {% endfor %}
 </section>

@@ -1,77 +1,50 @@
-<article class="card-jogo">
-  <div class="card-topo">
-    <span class="card-posicao">{{ badge_posicao }}</span>
-    <span class="card-score">{{ badge_extra }}</span>
-  </div>
-
-  {% if item.categoria_suspeita %}
-  <div class="card-selo-suspeito">
-    <span
-      class="selo-suspeito"
-      title="{{ item.motivo_suspeito or 'Item sinalizado como categoria suspeita' }}"
-    >categoria suspeita</span>
-  </div>
-  {% endif %}
-
+{% set url_jogo = link_jogo(item.parent_asin, consulta, metodo_selecionado) %}
+{% set plataforma = item.titulo | plataforma %}
+<article class="card-jogo" style="--ordem: {{ [posicao - 1, 12] | min }}">
   <div class="card-img-caixa">
+    <span class="card-posicao {% if posicao <= 3 %}podio podio-{{ posicao }}{% endif %}" aria-label="Posição {{ posicao }}">{{ posicao }}</span>
+    {% if item.categoria_suspeita %}
+    <span class="selo-suspeito" title="{{ item.motivo_suspeito or 'Item sinalizado' }}">categoria suspeita</span>
+    {% endif %}
     {% if item.imagem %}
-    <img
-      src="{{ item.imagem }}"
-      alt="{{ item.titulo }}"
-      class="card-img"
-      onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
-    >
-    <div class="card-img-fallback" hidden>
-      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#888C8C" stroke-width="1.6" aria-hidden="true">
-        <rect x="3" y="3" width="18" height="18" rx="2" />
-        <circle cx="8.5" cy="8.5" r="1.5" />
-        <polyline points="21 15 16 10 5 21" />
-      </svg>
-      <span>Imagem indisponível</span>
+    <img src="{{ item.imagem }}" alt="" class="card-img" loading="lazy"
+      onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+    <div class="card-img-fallback" hidden><span>Imagem indisponível</span></div>
+    {% else %}
+    <div class="card-img-fallback"><span>Sem imagem no catálogo</span></div>
+    {% endif %}
+    <a class="card-ver" href="{{ url_jogo }}" tabindex="-1" aria-hidden="true">Ver detalhes</a>
+  </div>
+
+  <div class="card-corpo">
+    {% if plataforma %}<span class="plataforma plataforma-{{ plataforma[1] }}">{{ plataforma[0] }}</span>{% endif %}
+    <h2 class="card-titulo" title="{{ item.titulo }}"><a href="{{ url_jogo }}">{{ item.titulo }}</a></h2>
+
+    {% if item.nota_media_treino is not none %}
+    <div class="card-nota" title="Média das avaliações no treino">
+      <span class="estrelas" style="--nota: {{ (item.nota_media_treino / 5 * 100) | round(1) }}%" aria-hidden="true">★★★★★</span>
+      <strong>{{ item.nota_media_treino | nota_fmt }}</strong>
+      <span class="card-nota-ausente">({{ item.n_reviews_treino | inteiro_fmt }})</span>
     </div>
     {% else %}
-    <div class="card-img-fallback">
-      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#888C8C" stroke-width="1.6" aria-hidden="true">
-        <rect x="3" y="3" width="18" height="18" rx="2" />
-        <circle cx="8.5" cy="8.5" r="1.5" />
-        <polyline points="21 15 16 10 5 21" />
-      </svg>
-      <span>Sem imagem no catálogo</span>
+    <div class="card-nota card-nota-ausente">Sem avaliações no treino</div>
+    {% endif %}
+
+    {% if item.termos %}
+    <div class="card-termos" title="Palavras da busca que mais pesaram">
+      {% for termo in item.termos %}<span>{{ termo }}</span>{% endfor %}
     </div>
     {% endif %}
-  </div>
 
-  <h2 class="card-titulo" title="{{ item.titulo }}">
-    <a href="{{ link_jogo(item.parent_asin, consulta, metodo_selecionado) }}">
-      {{ item.titulo }}
-    </a>
-  </h2>
-
-  <div class="card-meta">
-    <div class="card-nota">
-      {% if item.nota_media_treino is not none %}
-      <span class="estrelas">&#9733; {{ item.nota_media_treino | nota_fmt }}</span>
-      <span class="card-nota-ausente">({{ item.n_reviews_treino | inteiro_fmt }} no treino)</span>
+    <div class="card-rodape">
+      {% if item.preco is not none %}
+      <div class="card-preco"><small>US$</small> {{ "{:,.2f}".format(item.preco) }}</div>
       {% else %}
-      <span class="card-nota-ausente">Sem avaliações no treino</span>
+      <div class="card-preco-ausente">Preço não informado</div>
+      {% endif %}
+      {% if relevancia is not none %}
+      <span class="relevancia" title="Score {{ '%.4f'|format(item.score) }} (barra relativa ao 1º resultado)"><i style="width: {{ '%.1f'|format(relevancia) }}%"></i></span>
       {% endif %}
     </div>
-
-    {% if item.preco is not none %}
-    <div class="card-preco">{{ item.preco | preco_usd }}</div>
-    {% else %}
-    <div class="card-preco-ausente">Preço não informado</div>
-    {% endif %}
-  </div>
-
-  {% if item.texto %}
-  <p class="card-resumo">{{ item.texto | resumo(140) }}</p>
-  {% endif %}
-
-  <div class="card-rodape">
-    <a href="{{ link_jogo(item.parent_asin, consulta, metodo_selecionado) }}" class="btn-acao-primaria">
-      Ver detalhes
-    </a>
-    <span class="card-asin">{{ item.parent_asin }}</span>
   </div>
 </article>

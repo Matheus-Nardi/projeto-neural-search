@@ -14,6 +14,7 @@
 <p class="jogo-voltar"><a href="{{ link_voltar }}">&larr; {% if consulta %}Voltar aos resultados{% else %}Voltar à loja{% endif %}</a></p>
 
 <section class="jogo-ficha" aria-label="Metadados do jogo">
+  {% if item.imagem %}<img src="{{ item.imagem }}" alt="" class="jogo-fundo" aria-hidden="true">{% endif %}
   <div class="jogo-imagem">
     {% if item.imagem %}
     <img src="{{ item.imagem }}" alt="{{ item.titulo }}" class="jogo-img"
@@ -25,20 +26,21 @@
   </div>
 
   <div class="jogo-dados">
+    {% set plataforma = item.titulo | plataforma %}
+    {% if plataforma %}<span class="plataforma plataforma-{{ plataforma[1] }}">{{ plataforma[0] }}</span>{% endif %}
     <h1 class="jogo-titulo">{{ item.titulo }}</h1>
     {% if item.categoria_suspeita %}
-    <span class="selo-suspeito" title="{{ item.motivo_suspeito or 'Item sinalizado como categoria suspeita' }}">categoria suspeita</span>
-    {% if item.motivo_suspeito %}<span class="jogo-motivo">{{ item.motivo_suspeito }}</span>{% endif %}
+    <p><span class="selo-suspeito" title="{{ item.motivo_suspeito or 'Item sinalizado' }}">categoria suspeita</span>
+    {% if item.motivo_suspeito %}<span class="jogo-motivo">{{ item.motivo_suspeito }}</span>{% endif %}</p>
     {% endif %}
+    {% if item.nota_media_treino is not none %}
+    <div class="card-nota">
+      <span class="estrelas" style="--nota: {{ (item.nota_media_treino / 5 * 100) | round(1) }}%" aria-hidden="true">★★★★★</span>
+      <strong>{{ item.nota_media_treino | nota_fmt }}</strong>
+    </div>
+    {% else %}<div class="card-nota">Sem nota no treino</div>{% endif %}
+    <div class="jogo-preco">{{ item.preco | preco_usd }}</div>
     <dl class="jogo-meta">
-      <dt>Preço</dt>
-      <dd>{{ item.preco | preco_usd }}</dd>
-      <dt>Nota média (treino)</dt>
-      <dd>
-        {% if item.nota_media_treino is not none %}
-        &#9733; {{ item.nota_media_treino | nota_fmt }}
-        {% else %}Sem nota no treino{% endif %}
-      </dd>
       <dt>Reviews no treino</dt>
       <dd>{{ item.n_reviews_treino | inteiro_fmt }}</dd>
       <dt>parent_asin</dt>

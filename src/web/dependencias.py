@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -54,9 +55,39 @@ def _filtro_resumo(texto: str | None, limite: int = 180) -> str:
     return limpo[: limite - 1].rstrip() + "…"
 
 
+_PLATAFORMAS = (
+    (r"playstation ?5|\bps5\b", "PS5", "ps"),
+    (r"playstation ?4|\bps4\b", "PS4", "ps"),
+    (r"playstation ?3|\bps3\b", "PS3", "ps"),
+    (r"playstation ?2|\bps2\b", "PS2", "ps"),
+    (r"ps ?vita", "PS Vita", "ps"),
+    (r"\bpsp\b", "PSP", "ps"),
+    (r"xbox series", "Xbox Series", "xbox"),
+    (r"xbox ?one", "Xbox One", "xbox"),
+    (r"xbox ?360", "Xbox 360", "xbox"),
+    (r"nintendo switch|\bswitch\b", "Switch", "nintendo"),
+    (r"\b3ds\b", "3DS", "nintendo"),
+    (r"nintendo ds\b", "DS", "nintendo"),
+    (r"wii ?u\b", "Wii U", "nintendo"),
+    (r"\bwii\b", "Wii", "nintendo"),
+    (r"\bpc\b|\bmac\b", "PC", "pc"),
+)
+
+
+def _filtro_plataforma(titulo: str | None) -> tuple[str, str] | None:
+    """Selo de plataforma lido do título; só aparece quando há exatamente uma."""
+    achadas = [
+        (nome, familia)
+        for padrao, nome, familia in _PLATAFORMAS
+        if re.search(padrao, titulo or "", re.IGNORECASE)
+    ]
+    return achadas[0] if len(achadas) == 1 else None
+
+
 def criar_templates() -> Jinja2Templates:
     """Instancia o motor Jinja2 com filtros de formatação em português."""
     templates = Jinja2Templates(directory=str(DIR_TEMPLATES))
+    templates.env.filters["plataforma"] = _filtro_plataforma
     templates.env.filters["preco_usd"] = _filtro_preco_usd
     templates.env.filters["nota_fmt"] = _filtro_nota
     templates.env.filters["inteiro_fmt"] = _filtro_inteiro

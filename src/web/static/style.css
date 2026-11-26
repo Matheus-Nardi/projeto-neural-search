@@ -585,6 +585,32 @@ a:hover {
   font-size: 14px;
 }
 
+/* CTA em pílula amarela (design: button-buy) */
+.btn-limpar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 12px;
+  padding: 6px 14px;
+  background-color: var(--amz-buy);
+  color: var(--amz-ink);
+  border: 1px solid #FCD200;
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.btn-limpar:hover {
+  background-color: var(--amz-buy-hover);
+  color: var(--amz-ink);
+  text-decoration: none;
+}
+
+.btn-limpar:focus-visible {
+  outline: 2px solid var(--amz-link);
+  outline-offset: 2px;
+}
+
 .resumo-busca-tempo {
   font-size: 13px;
   color: var(--amz-success);
