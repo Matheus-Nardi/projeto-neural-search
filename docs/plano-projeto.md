@@ -5,6 +5,8 @@ Ideia central: a demo **mostra o experimento ao vivo**, e cada função da tela 
 
 As decisões sobre dados (catálogo, consultas, relevância, divisão temporal) estão em `diario-exploracao.md` e `relatorio/02-dados.md`.
 
+**Execução:** o desenvolvimento é multiagente no Orca. As tarefas, dependências, status e esquemas detalhados dos arquivos estão em `tarefas.md`; onde divergirem do resumo abaixo, vale `tarefas.md`.
+
 ## Situação em 26/11
 
 - Exploração e decisões sobre os dados: praticamente fechadas.
@@ -26,6 +28,7 @@ O Italo vetoriza a partir dos arquivos base, para os dois usarem os mesmos dados
 - Se o front ficar ruim ou fora do pretendido, dar um passo atrás.
 - Visual inspirado em loja online, com **nome e marca próprios** e aviso de demo acadêmica, sem logotipo da Amazon.
 - FAISS para Flat x ANN (HNSW, IVF); Qdrant no motor do Italo.
+- Docker Compose para a demo (`web` + `qdrant`), tarefa T12. Referência visual do front em `design/amazon.design.md`.
 
 ## Estrutura de código
 
