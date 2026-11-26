@@ -214,3 +214,61 @@ Fonte dos números: `scripts/consultas_comentarios_professora.py` e `scripts/con
 - Vi que os suspeitos mais frequentes no top 10 do BM25 são livros com textos de 11 mil a 20 mil caracteres (mediana do catálogo: 865).
   → Hipótese: textos longos atraem as consultas longas no BM25. **Precisamos** testar ao ampliar a grade de `b`. *(seções 6, 7)*
 - **Precisamos decidir** quatro casos duvidosos (consoles ou sensores com jogo incluído e um estojo com descrição de jogo), listados em `notas/T13.md`. *(seção 7)*
+
+## 2026-11-26 — Revisão da leitura dos baselines (validação)
+
+- Vi que a diversidade (`IndiceDiversidadeTFIDF`, em `src/avaliacao/metricas.py`) usa vetores TF-IDF do catálogo, a mesma família do baseline TF-IDF. A nota de 26/11 que a descreve como independente dos modelos comparados não vale para esse baseline (unigramas na métrica, uni e bigramas no motor).
+  → **Precisamos decidir** se declaramos o viés (listas léxicas parecidas contam como pouco diversas) ou se trocamos a representação usada na métrica. *(seções 5, 7)*
+- Vi que o TF-IDF testado usa uni e bigramas e o BM25 foi implementado com outra tokenização (`bm25s`), sem bigramas.
+  → A diferença de Recall@100 compara as duas **configurações**, não só as duas fórmulas. Descrever assim. *(seções 3, 6)*
+- Vi que a lista de stopwords do BM25 (`bm25s`, `"en"`) tem **33 palavras** e a do TF-IDF (scikit-learn, `"english"`) tem **318**. No BM25, palavras como "really", "very", "my" e "all" continuam na consulta. Vi também que a nota da T02 atribui a vantagem do TF-IDF no Recall@100 a causas que **não foram testadas**; a falta de normalização pelo tamanho da consulta, citada lá, não muda a ordem dos itens dentro de uma consulta.
+  → **Precisamos decidir** se testamos, na validação, o BM25 com a mesma lista de stopwords e com grade maior, antes de explicar a diferença. *(seções 3, 6, 7)*
+- Vi, na grade da T02, que o TF-IDF **sem bigramas** (T1, unigramas e `min_df=1`) tem Recall@100 de 0,3346, contra 0,3444 com bigramas e 0,2631 do melhor BM25.
+  → Os bigramas explicam pouco (cerca de 1 ponto) da diferença de cerca de 8 pontos. Priorizar stopwords, peso dos termos da consulta e grade do BM25. *(seções 3, 6)*
+
+## 2026-11-26 — Dificuldade: o `parent_asin` agrupa versões diferentes do produto
+
+**O problema.** Cada versão vendida na Amazon (plataforma, edição) tem um código próprio, o `asin`. Versões relacionadas dividem um código de grupo, o `parent_asin`. As reviews trazem os dois; o arquivo de metadados tem um registro por `parent_asin`, com um único título, preço e conjunto de imagens. Nosso catálogo usa o `parent_asin` como item.
+
+**Como percebemos.** Na loja da demo, "Ver produto" do popular #3 ("Fallout 4 - Xbox One", `B07YBWT3PK`) abriu na Amazon "Fallout 4 Game of The Year Edition - PlayStation 4". O link é `amazon.com/dp/{parent_asin}`.
+
+- Vi que esse pai reúne **36 `asin`** em 7.202 reviews brutas. Pelo texto das reviews (inferência; os metadados não descrevem os filhos), os maiores parecem ser: `B00YQ2KCWO` PS4 (2.026), `B00YQ1NOPM` Xbox One (1.682), `B00YQ2MM2M` PC (969), `B074NGD393` edição GOTY de PS4 (416). O título do grupo diz "Xbox One", mas o filho mais avaliado parece ser o de PS4.
+- Vi que **3.441 dos 46.533 jogos do catálogo (7,4%)** têm mais de um `asin` nas reviews (46.528 têm alguma review) e concentram **745.944 de 1.502.718 reviews brutas (49,6%)**; entre os 100 mais populares, são **82**.
+  → Nosso item é o **produto-pai**, não a versão do título. Consequências: (1) uma review de PC ou PS4 usada como consulta tem como gabarito o item exibido como "Xbox One"; (2) a popularidade soma todas as versões; (3) o texto do item, usado por BM25 e neural, pode citar só uma das plataformas, o que pode atrapalhar consultas que citam outra (hipótese não testada). *(seções 2, 7)*
+  → O contrato de dados segue em `parent_asin`. **Precisamos** declarar a limitação e **decidir** o destino do link na demo. *(seções 2, 7)*
+
+## 2026-11-26 — Ajuste do BM25 (`python -m scripts.tuning_bm25`), só validação
+
+Busca em grade em etapas; metade mais antiga da validação (A) escolhe, a mais recente (B) confirma. Tabela completa em `docs/notas/tuning_bm25.csv`. Resultados oficiais **não** alterados; teste não lido.
+
+- Vi, na metade A, Recall@100 / NDCG@10 de: base 0,2618 / 0,0897; com as 318 stopwords 0,3274 / 0,1172; com `k1` = 4 (`b` = 0,75, dentro da grade) 0,3512 / 0,1241; com a palavra da consulta pesada por contagem × IDF 0,3759 / 0,1302.
+  → A maior parte do ganho vem das stopwords. O peso por IDF na consulta é uma **variante** do BM25 padrão e deve ser descrito assim. *(seções 3, 6)*
+- Vi, na metade B, BM25 ajustado com Recall@100 0,3790 e NDCG@10 0,1273, contra 0,2645 / 0,0964 do original e 0,3475 / 0,0873 do TF-IDF. Diferenças pareadas (IC 95%) contra o TF-IDF: +0,0315 [0,0263; 0,0374] e +0,0400 [0,0358; 0,0442].
+  → O ganho se mantém fora das consultas usadas na escolha. A vantagem do TF-IDF no Recall@100 era efeito da configuração. **Precisamos decidir** se o ajuste vira o BM25 oficial e se o TF-IDF ganha uma rodada extra, por justiça. *(seções 3, 5, 7)*
+- Vi, na validação inteira, posições suspeitas no top 10 caírem de 13,03% para 4,13% sem mudar `b`.
+  → A hipótese de que `b` baixo explicava os livros longos não se sustenta; a causa provável (stopwords ou peso da consulta) não foi isolada. *(seções 6, 7)*
+- Limite: a etapa 3 não repetiu a grade; o melhor `k1` pode mudar com o novo peso. *(seção 7)*
+
+## 2026-11-26 — Detalhes do jogo e explicação léxica (T14)
+
+- Vi que o link para a Amazon podia abrir outra versão do produto. → **Decidimos** substituí-lo por uma página interna (`/jogo/{parent_asin}`) com metadados e a contribuição de cada termo no TF-IDF e no BM25. A soma das contribuições bate com o score do motor (testado). *(seções 3, 6)*
+- Vi que `call` é stopword na lista do scikit-learn: no TF-IDF, "call of duty" vira só `duty`; o BM25 mantém `call`.
+  → **Precisamos decidir** junto com a questão das listas de stopwords (revisão dos baselines), sempre na validação. *(seções 3, 7)*
+- Vi que a explicação por palavra vale só para os métodos léxicos. → Na tela, avisamos que ela não explica o ranking neural, híbrido ou de popularidade. *(seções 6, 7)*
+
+## 2026-11-26 — Ajuste final adotado (BM25 e TF-IDF)
+
+Ordem: nova grade do BM25, rodada extra do TF-IDF, extensão das bordas e adoção. Tabelas em `docs/notas/tuning_*.csv`; scripts em `scripts/tuning_*.py`. Todas as escolhas usaram só a metade A da validação.
+
+- Vi, repetindo a grade com o peso contagem × IDF, que o melhor par passou a `k1` = 4 e `b` = 0,6; `b` menor (0,3 e 0,45) não melhorou.
+  → **Decidimos** BM25: 318 stopwords, `k1` = 4, `b` = 0,6, termo da consulta pesado por contagem × IDF (variante do BM25 padrão). *(seção 3)*
+- Vi no TF-IDF ganho com `min_df` = 1 e repetição logarítmica só na consulta; `max_df` quase não muda (0,3 venceu 0,5 pelo desempate).
+  → **Decidimos** TF-IDF: 318 stopwords, uni e bigramas, `min_df` = 1, `max_df` = 0,3, `sublinear` só na consulta. *(seção 3)*
+- Vi, na validação inteira, Recall@100 / NDCG@10: BM25 0,2631 / 0,0930 → **0,3808 / 0,1315**; TF-IDF 0,3444 / 0,0903 → **0,3600 / 0,0991**. Na metade B, BM25 − TF-IDF: +0,0226 [0,0169; 0,0285] e +0,0363 [0,0324; 0,0402].
+  → O BM25 passa a ser o melhor baseline léxico nas duas métricas principais. **Substitui** os números e a leitura da T02. *(seções 5, 6)*
+- Vi a fração de posições suspeitas no top 10 / top 100: TF-IDF 3,01% / 2,40%; BM25 4,59% / 3,31% (antes: 4,19% / 3,18% e 13,03% / 7,34%). *(seções 5, 7)*
+- Vi que o TF-IDF ajustado tem 2,16 milhões de termos (antes 727 mil), constrói o índice em cerca de 19 a 33 s, e carregar os dois motores em sequência teve pico de 1,6 GB. Latência em 1.000 consultas uma a uma: BM25 1,2 ms e TF-IDF 1,5 ms (medição informal).
+  → Considerar a memória na T12 (Docker); a latência oficial segue em script próprio. *(seções 4, 5)*
+- Vi que a lista de 318 stopwords inclui palavras presentes em nomes de jogos, como "call" e "fire".
+  → Limitação a declarar: "Call of Duty" é buscado como "duty". O ganho médio é positivo, mas casos assim não foram medidos. *(seção 7)*
+- Limite: busca em etapas (não testa todas as combinações), poucas dezenas de configurações por método e validação reutilizada; o número independente é o do teste, ainda não avaliado. *(seção 7)*

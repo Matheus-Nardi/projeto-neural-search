@@ -36,6 +36,7 @@ Status: ⬜ a fazer · 🟦 em andamento · ✅ integrada · ⛔ bloqueada. Só 
 | T11 | Rodada oficial de resultados | T03, T07, T09, T06 | 3 | 30/11 | agente (sozinho) | ⬜ |
 | T12 | Docker: web e Qdrant | T04 (neural: T06) | 3 | 30/11 | agente | ⬜ |
 | T13 | Marcar itens suspeitos no catálogo | T02, T04 | 2 | 29/11 | agente | ✅ |
+| T14 | Web: detalhes do jogo e explicação TF-IDF/BM25 | T02, T04 | 2 | 29/11 | agente | ✅ |
 | D01 | Seções 1 e 7 | — | 1 | 29/11 | agente + Matheus | ⬜ |
 | D02 | Fluxogramas | T00 | 2 | 01/12 | agente | ⬜ |
 | D03 | Seções 2 a 6 e 8 | T11, T05 | 4 | 02/12 | agente + dupla | ⬜ |
@@ -173,6 +174,12 @@ Gerar embeddings a partir de `catalogo.parquet` e das consultas; entregar `vetor
 **Escreve:** `src/dados/suspeitos.py`, `src/dados/suspeitos_manuais.csv`, `tests/test_suspeitos.py`, `src/web/` (só o necessário para o selo, e `tests/test_web.py`), `docs/notas/T13.md`.
 **Fazer:** gerar `artefatos/itens_suspeitos.parquet` (`parent_asin`, `motivo`, `origem` = `regra` ou `manual`) sem alterar catálogo, consultas ou resultados. Regra sobre `main_category` claramente de outro tipo; lista manual conferida entre os populares; selo "categoria suspeita" nos cards da loja; contar suspeitos no top 10 e top 100 de cada método na validação.
 **Pronto quando:** testes passam; a precisão da regra foi conferida em amostra registrada; loja funciona sem o arquivo.
+
+## T14 — Detalhes do jogo e explicação léxica
+
+**Escreve:** `src/busca/tfidf.py`, `src/busca/bm25.py` (só explicação), `src/web/`, `tests/test_explicacao.py`, `tests/test_web.py`, `docs/notas/T14.md`.
+**Fazer:** página `/jogo/{parent_asin}?q=` com metadados do catálogo, contribuição de cada termo no TF-IDF e no BM25 e destaque no texto; "Ver detalhes" substitui o link para a Amazon. Absorve o extra E03 na parte léxica.
+**Pronto quando:** testes passam; a soma das contribuições bate com o score nos dois motores.
 
 ## D01 — Seções 1 e 7
 
