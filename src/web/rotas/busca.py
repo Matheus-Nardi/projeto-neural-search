@@ -82,9 +82,9 @@ def buscar_jogos(
     ctx = contexto_base(
         request,
         titulo_pagina=(
-            f"Busca: {consulta} — PixelBusca"
+            f"Busca: {consulta} — Amazontins"
             if consulta
-            else "Buscar jogos — PixelBusca"
+            else "Buscar jogos — Amazontins"
         ),
         consulta=consulta,
         metodo_selecionado=metodo_escolhido,

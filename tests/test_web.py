@@ -78,7 +78,7 @@ def test_pagina_inicial_com_fixtures_mostra_populares_e_aviso_teste(dir_fixtures
 
     assert resp.status_code == 200
     html = resp.text
-    assert "PixelBusca" in html
+    assert "Amazontins" in html
     assert "Demo acadêmica" in html
     assert "dados de teste" in html.lower()
     assert f"https://www.amazon.com/dp/{primeiro_asin}" in html

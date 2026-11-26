@@ -26,7 +26,7 @@ def pagina_inicial(
     estado = obter_estado(request)
     populares = estado.catalogo.obter_populares(limite=limite)
 
-    ctx = contexto_base(request, titulo_pagina="PixelBusca — Jogos Populares")
+    ctx = contexto_base(request, titulo_pagina="Amazontins — Jogos Populares")
     ctx.update(
         {
             "populares": populares,

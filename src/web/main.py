@@ -76,7 +76,7 @@ def criar_app(
         yield
 
     app = FastAPI(
-        title="PixelBusca — Demo de Busca Neural em Jogos",
+        title="Amazontins — Demo de Busca Neural em Jogos",
         description="Interface web acadêmica para demonstração de motores de busca em jogos.",
         lifespan=lifespan,
     )

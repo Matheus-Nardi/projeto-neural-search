@@ -26,7 +26,7 @@ O Italo vetoriza a partir dos arquivos base, para os dois usarem os mesmos dados
 
 - **FastAPI + Jinja2 + HTMX**, CSS próprio ou Tailwind. Parquet + DuckDB. (Angular descartado pelo escopo; Streamlit descartado por preferência do Matheus.)
 - Se o front ficar ruim ou fora do pretendido, dar um passo atrás.
-- Visual inspirado em loja online, com **nome e marca próprios** e aviso de demo acadêmica, sem logotipo da Amazon.
+- Visual inspirado em loja online, com nome próprio (**Amazontins**, escolhido em 26/11), aviso de demo acadêmica e sem logotipo da Amazon.
 - FAISS para Flat x ANN (HNSW, IVF); Qdrant no motor do Italo.
 - Docker Compose para a demo (`web` + `qdrant`), tarefa T12. Referência visual do front em `design/amazon.design.md`.
 
