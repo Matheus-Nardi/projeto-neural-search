@@ -48,12 +48,12 @@ A latência é medida num script separado, direto no motor e sempre na mesma má
 | Arquivo | Conteúdo |
 |---|---|
 | `catalogo` | jogos: `parent_asin`, texto (título + features + descrição), imagem, preço, nota média no treino |
-| `consultas_val`, `consultas_test` | `query_id`, texto da review, `parent_asin` relevante; sem pares usuário-item repetidos |
+| `consultas_val`, `consultas_test` | `query_id`, texto da review, `parent_asin` relevante; sem texto repetido do mesmo usuário no mesmo jogo |
 | `popularidade` | contagem por jogo, só no treino |
 | `resultados/<metodo>` | `query_id`, `parent_asin`, `posicao` (top 100) |
 | vetores (do Italo) | `.npy` do catálogo e das consultas, cada um com a lista de IDs na mesma ordem |
 
-Conferência: cerca de 46,5 mil jogos e até 12.227 consultas de teste (a deduplicação pode reduzir).
+Conferência: cerca de 46,5 mil jogos e 12.085 consultas de teste após a deduplicação.
 Com um item relevante por consulta, Recall@K = HitRate@K.
 
 ## Rotas da demo
@@ -93,7 +93,7 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 Aguardando o **"pode ir"** do Matheus para:
 
 1. Criar a estrutura e iniciar o Git (`raw/`, `.venv/` e parquet no `.gitignore`).
-2. Escrever o script de `catalogo`, `consultas` e `popularidade`, explicando a deduplicação e o corte de março.
+2. Escrever o script de `catalogo`, `consultas` e `popularidade`, com a deduplicação confirmada e o corte de março.
 3. Conferir as contagens contra o diário.
 4. Registrar as decisões no diário (seções 2 e 3).
 

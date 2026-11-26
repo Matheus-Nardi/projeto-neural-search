@@ -50,7 +50,7 @@ Ondas: tarefas da mesma onda rodam em paralelo, cada uma em seu *worktree*. A on
 
 **Consultas:** reviews de jogos com `length(text) >= 100` e nota 4 ou 5.
 
-**Deduplicação** *(proposta, a confirmar antes da T01)*: sobre todas as reviews, manter a de menor `timestamp` por par `(user_id, parent_asin)`, **antes** da divisão e dos filtros.
+**Deduplicação** *(confirmada em 26/11)*: remover só **texto repetido**. Sobre todas as reviews, manter a de menor `timestamp` (desempate: menor nota) por `(user_id, parent_asin, text)`, **antes** da divisão e dos filtros. Textos diferentes do mesmo par ficam.
 
 **Esquemas** (em `artefatos/`):
 
@@ -84,7 +84,7 @@ Ondas: tarefas da mesma onda rodam em paralelo, cada uma em seu *worktree*. A on
 
 **Escreve:** `src/dados/`, `tests/test_dados.py`.
 **Fazer:** `python -m src.dados.gerar` cria catálogo, consultas e popularidade conforme "Definições comuns". Para `cita_titulo`, seguir o diário (título em minúsculas, sem sufixo de plataforma e sem pontuação, contido no texto); expor essa limpeza como função reutilizável. O código original dessa medição não está no repositório.
-**Pronto quando:** arquivos validam nos esquemas; relatório de contagens por etapa (antes e depois da deduplicação e do corte); comparação com o diário (cerca de 46,5 mil jogos; 12.227 consultas de teste **antes** da deduplicação; 1,9% com título no teste completo); nenhum par usuário-item em mais de um split.
+**Pronto quando:** arquivos validam nos esquemas; relatório de contagens por etapa (antes e depois da deduplicação e do corte); comparação com o diário (cerca de 46,5 mil jogos; 12.227 consultas de teste antes da deduplicação e 12.085 depois; 1,9% com título no teste completo); nenhum `(user_id, parent_asin, text)` repetido, dentro de um split ou entre splits.
 
 ## T02 — Popularidade, TF-IDF e BM25
 
