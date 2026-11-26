@@ -451,7 +451,7 @@ def test_detalhes_com_consulta_mostra_os_dois_metodos(pasta_detalhes: Path) -> N
     assert len(re.findall(r'<mark class="destaque"[^>]*>[Ff]arm</mark>', html)) == 6
     assert not re.search(r"<mark[^>]*>Farming", html)
     # parâmetros lidos do motor carregado
-    assert "k1 = 1.5" in html and "ngram_range = (1, 2)" in html
+    assert "k1 = 4.0" in html and "ngram_range = (1, 2)" in html
     assert "não explica o ranking" not in html  # veio de um método léxico
 
 

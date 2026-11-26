@@ -173,13 +173,13 @@
 <details class="como-calcula">
   <summary>Como cada contribuição é calculada</summary>
   <p><strong>TF-IDF.</strong> Consulta e jogo viram vetores com um peso por termo (frequência × IDF) normalizados
-    (norma L2). O score é o cosseno, ou seja, a soma sobre os termos de
+    (norma L2); na consulta, a frequência é contada de forma logarítmica (1 + ln da contagem). O score é o cosseno, ou seja, a soma sobre os termos de
     <code>peso na consulta × peso no jogo</code>; cada parcela é a contribuição do termo.
     Termos que só existem em um dos lados valem 0. Bigramas (duas palavras seguidas, depois de remover stopwords) contam como termos.</p>
   <p><strong>BM25.</strong> Cada termo tem um score por jogo
     <code>IDF × tf·(k1+1) / (tf + k1·(1 − b + b·tamanho/tamanho médio))</code>, onde <code>tf</code> é a
-    contagem do termo no jogo. O score do jogo é a soma desses valores sobre os termos da consulta
-    (termo repetido na consulta conta repetido).</p>
+    contagem do termo no jogo. O score do jogo é a soma, sobre os termos da consulta, desse valor multiplicado
+    pela contagem do termo na consulta e novamente pelo IDF (variante ajustada na validação).</p>
 </details>
 
 {% else %}
