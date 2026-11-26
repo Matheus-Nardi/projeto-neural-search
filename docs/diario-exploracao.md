@@ -155,3 +155,22 @@ Fonte dos números: `scripts/consultas_comentarios_professora.py` e `scripts/con
   → **Decidimos** (Matheus, 26/11) não focar em embeddings por enquanto: `requirements.txt` fica só com dependências de CPU e as neurais vão para `requirements-neural.txt`, sem instalar. *(seção 3)*
 - Vi que o contrato dos vetores não nomeava a coluna dos arquivos de IDs.
   → **Decidimos** usar a coluna `id` em `vetores/*_ids.parquet`, para catálogo e consultas. **Precisamos** avisar o Italo. *(seções 3, 4)*
+
+## 2026-11-26 — Arquivos base (T01), `python -m src.dados.gerar`
+
+- Vi que o pipeline reproduz o catálogo (**46.533 jogos**) e as consultas de teste (**12.227** antes e **12.085** depois da deduplicação). A validação tem **14.595** consultas. Uma segunda geração produziu arquivos idênticos. *(seção 2)*
+- Vi que os jogos sem review no treino são **32,2% dos jogos do teste** (1.205 de 3.740), mas **52,1% das consultas** (6.299). Na validação: 19,1% dos jogos e 36,9% das consultas.
+  → **Precisamos** reportar o segmento de item novo com destaque. A popularidade, que só conhece itens do treino, não acerta nenhuma dessas consultas. *(seções 2, 5, 6)*
+- Vi que **2,72%** das consultas de teste (329) citam o título limpo, e **1,58%** das reviews do teste completo, contra os 1,9% medidos antes (script original fora do repositório; a nota da T01 atribui a diferença a sufixos preservados no título).
+  → **Precisamos** atualizar o número na seção 2 do relatório. *(seções 2, 7)*
+- Vi marcas HTML (`<br />`) em **2.228 das 12.085** consultas de teste e em 2.802 das 14.595 de validação; no catálogo, 61 textos têm alguma marca HTML.
+  → **Precisamos decidir** se o texto é limpo antes dos motores e antes de enviar os arquivos ao Italo. *(seções 2, 3)*
+- Vi itens que não são jogos com a categoria `Games` (capas, películas, console).
+  → **Decidimos** manter o filtro e registrar como ruído do catálogo. *(seção 7)*
+
+## 2026-11-26 — Métricas (T03), `python -m src.avaliacao.avaliar`
+
+- Vi que a novidade fica indefinida para item sem review no treino.
+  → Adotou-se suavização de Laplace: p(i) = (n + 1) / (T + N). A diversidade usa vetores TF-IDF do catálogo, independentes dos modelos comparados. *(seção 5)*
+- Vi, em teste de sanidade com ranking **sorteado** sobre a validação real (não é resultado do experimento), Recall@100 de 0,19% [0,12%; 0,27%], compatível com o acaso esperado de 0,21%. A avaliação levou 18 s, com pico de 854 MB.
+  → A avaliação cabe nesta máquina. *(seção 5)*

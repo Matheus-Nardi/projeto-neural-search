@@ -22,9 +22,9 @@ Status: ⬜ a fazer · 🟦 em andamento · ✅ integrada · ⛔ bloqueada. Só 
 | ID | Tarefa | Depende de | Onda | Prazo | Quem | Status |
 |---|---|---|---|---|---|---|
 | T00 | Fundação: config, contratos, fixtures | — | 0 | 26/11 | agente (sozinho) | ✅ |
-| T01 | Arquivos base | T00 | 1 | 27/11 | agente | 🟦 |
+| T01 | Arquivos base | T00 | 1 | 27/11 | agente | ✅ |
 | T02 | Popularidade, TF-IDF e BM25 | T00 (rodar: T01) | 1 | 27/11 | agente | ⬜ |
-| T03 | Métricas | T00 | 1 | 28/11 | agente | 🟦 |
+| T03 | Métricas | T00 | 1 | 28/11 | agente | ✅ |
 | T04 | Web: loja e busca | T00 | 1 | 27/11 | agente | ⬜ |
 | T05 | Benchmark exata x ANN | T00 | 1 | 28/11 | agente | ⬜ |
 | I01 | Entregar resultados e vetores neurais | T01 | 2 | 28/11 | Italo | ⬜ |

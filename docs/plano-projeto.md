@@ -11,7 +11,7 @@ As decisões sobre dados (catálogo, consultas, relevância, divisão temporal) 
 
 - Exploração e decisões sobre os dados: praticamente fechadas.
 - Esqueleto criado (`src/`, `artefatos/`, `.gitignore`, `README.md`) e Git no branch `main` com o commit inicial, **ainda sem remoto**. Os arquivos gerados em parquet ficam em `artefatos/`.
-- Fundação do código pronta (T00); nenhuma funcionalidade da demo ou do experimento ainda.
+- Fundação, arquivos base e métricas prontos (T00, T01, T03); nenhum motor de busca nem tela ainda.
 - O Italo tem trabalho de motor neural na máquina dele (a seção 5 do Documento de Escopo cita TF-IDF, BM25, BGE-M3, Qdrant e testes com parte dos dados). **Ainda não recebido nem conferido.**
 - A mensagem de alinhamento para o Italo foi redigida; a resposta dele está pendente.
 
@@ -90,8 +90,9 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 
 ## Próximo passo
 
-- **Feito (26/11):** T00 integrada no `main` (`config.py`, `contratos.py`, fixtures; 15 testes passando).
-- **A seguir:** onda 1 de `tarefas.md` (T01, T02, T03 e T04; depois T05 e D01).
+- **Feito (26/11):** T00, T01 e T03 integradas no `main`; arquivos base em `artefatos/`.
+- **Decidir:** limpeza das marcas HTML nos textos; métricas principais (proposta: Recall@100 e NDCG@10).
+- **A seguir:** T02 (popularidade, TF-IDF e BM25) e T04 (loja); enviar os arquivos base ao Italo.
 
 ## Pendências
 
