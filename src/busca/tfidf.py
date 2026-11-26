@@ -1,8 +1,9 @@
 """Motor de busca léxica por TF-IDF com similaridade de cosseno (T02).
 
-Indexa o campo ``texto`` de ``catalogo.parquet`` com ``TfidfVectorizer`` e
+Indexa o campo ``texto`` de ``catalogo.parquet`` (contagens + TF-IDF) e
 ordena os candidatos por similaridade de cosseno decrescente, com desempate
-determinístico por ``parent_asin`` crescente.
+determinístico por ``parent_asin`` crescente. A repetição de um termo é contada
+de forma logarítmica só na consulta (ver ``scripts/tuning_tfidf.py``).
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.feature_extraction.text import CountVectorizer, TfidfTransformer
 
 from src.busca._comum import (
     carregar_catalogo_ordenado,
@@ -27,9 +28,13 @@ from src.contratos import REGISTRO, Resultado
 NOME_MOTOR: str = "tfidf"
 
 # Parâmetros padrão fixados na validação (grade em consultas_val.parquet)
-SUBLINEAR_TF_PADRAO: bool = False
+SUBLINEAR_TF_PADRAO: bool = False  # no texto do jogo
+SUBLINEAR_CONSULTA_PADRAO: bool = True
 NGRAM_RANGE_PADRAO: tuple[int, int] = (1, 2)
-MIN_DF_PADRAO: int = 2
+MIN_DF_PADRAO: int = 1
+MAX_DF_PADRAO: float = 0.3
+# Abaixo disso (fixtures de teste) a proporção ``max_df`` cortaria quase tudo
+MIN_DOCS_PARA_MAX_DF: int = 100
 STOP_WORDS_PADRAO: str | None = "english"
 
 # Cache em memória por diretório de artefatos para carregar o índice uma única vez
@@ -76,6 +81,8 @@ class BuscadorTFIDF:
         ngram_range: tuple[int, int] = NGRAM_RANGE_PADRAO,
         min_df: int = MIN_DF_PADRAO,
         stop_words: str | None = STOP_WORDS_PADRAO,
+        max_df: float = MAX_DF_PADRAO,
+        sublinear_consulta: bool = SUBLINEAR_CONSULTA_PADRAO,
     ) -> None:
         t0 = time.perf_counter()
         self.dir_artefatos: Path = resolver_dir_artefatos(dir_artefatos)
@@ -83,6 +90,8 @@ class BuscadorTFIDF:
         self.ngram_range: tuple[int, int] = ngram_range
         self.min_df: int = min_df
         self.stop_words: str | None = stop_words
+        self.max_df: float = max_df
+        self.sublinear_consulta: bool = sublinear_consulta
 
         catalogo = carregar_catalogo_ordenado(self.dir_artefatos)
         self._asins: tuple[str, ...] = tuple(catalogo["parent_asin"].astype(str).tolist())
@@ -92,17 +101,23 @@ class BuscadorTFIDF:
         # Em catálogos muito pequenos (ex.: testes unitários com 2-3 itens),
         # min_df maior que o número de documentos falharia no scikit-learn.
         min_df_efetivo = min(min_df, max(1, len(textos)))
-        self._vetorizador = TfidfVectorizer(
+        self._vetorizador = CountVectorizer(
             stop_words=stop_words,
-            sublinear_tf=sublinear_tf,
             ngram_range=ngram_range,
             min_df=min_df_efetivo,
-            norm="l2",
+            max_df=max_df if len(textos) >= MIN_DOCS_PARA_MAX_DF else 1.0,
             dtype=np.float32,
         )
 
         if textos and any(t.strip() for t in textos):
-            matriz_docs = self._vetorizador.fit_transform(textos)
+            contagens = self._vetorizador.fit_transform(textos)
+            # Mesmo IDF (do catálogo) nos dois lados; só a contagem da repetição muda
+            pesos_docs = TfidfTransformer(sublinear_tf=sublinear_tf).fit(contagens)
+            self._pesos_consulta = TfidfTransformer(sublinear_tf=sublinear_consulta).fit(
+                contagens
+            )
+            self._idf = pesos_docs.idf_
+            matriz_docs = pesos_docs.transform(contagens).astype(np.float32)
             # Transpor para CSR (vocab x docs) torna qv @ matriz_T proporcional
             # apenas aos termos presentes na consulta, mantendo o resultado exato.
             self._matriz_T = matriz_docs.T.tocsr()
@@ -118,12 +133,17 @@ class BuscadorTFIDF:
         if k <= 0 or self._vazio or not consulta or not consulta.strip():
             return []
 
-        qv = self._vetorizador.transform([consulta])
+        qv = self._vetorizar_consultas([consulta])
         if qv.nnz == 0:
             return []
 
         scores = np.asarray((qv @ self._matriz_T).toarray()).ravel()
         return selecionar_top_k(scores, self._asins, k)
+
+    def _vetorizar_consultas(self, consultas: Sequence[str]) -> Any:
+        """Vetores L2 das consultas, no mesmo vocabulário e IDF do catálogo."""
+        contagens = self._vetorizador.transform(consultas)
+        return self._pesos_consulta.transform(contagens).astype(np.float32).tocsr()
 
     def explicar(
         self,
@@ -163,6 +183,8 @@ class BuscadorTFIDF:
                 "sublinear_tf": self.sublinear_tf,
                 "ngram_range": list(self.ngram_range),
                 "min_df": self.min_df,
+                "max_df": self.max_df,
+                "sublinear_consulta": self.sublinear_consulta,
                 "stop_words": self.stop_words,
                 "norma": "l2",
             },
@@ -178,7 +200,7 @@ class BuscadorTFIDF:
 
         termos_consulta = analisador(consulta)
         contagem = Counter(termos_consulta)  # preserva a ordem de primeira aparição
-        qv = vet.transform([consulta])
+        qv = self._vetorizar_consultas([consulta])
 
         ids_termos = {t: vocabulario[t] for t in contagem if t in vocabulario}
         pesos_q: dict[str, float] = {}
@@ -200,7 +222,8 @@ class BuscadorTFIDF:
                         "termo": t,
                         "motivo": (
                             "fora do vocabulário (aparece em menos de "
-                            f"{self.min_df} jogos do catálogo)"
+                            f"{self.min_df} jogo(s) ou em mais de "
+                            f"{self.max_df:.0%} do catálogo)"
                         ),
                     }
                 )
@@ -216,7 +239,7 @@ class BuscadorTFIDF:
                     "contribuicao": contribuicao,
                     "peso_consulta": pesos_q[t],
                     "peso_documento": pesos_d[t],
-                    "idf": float(vet.idf_[vocabulario[t]]),
+                    "idf": float(self._idf[vocabulario[t]]),
                     "ocorrencias_consulta": int(contagem[t]),
                 }
             )
@@ -276,7 +299,7 @@ class BuscadorTFIDF:
         n = len(consultas)
         for inicio in range(0, n, tamanho_lote):
             bloco = [str(c) if c else "" for c in consultas[inicio : inicio + tamanho_lote]]
-            qv = self._vetorizador.transform(bloco)
+            qv = self._vetorizar_consultas(bloco)
             matriz_scores = (qv @ self._matriz_T).toarray()
             for i in range(len(bloco)):
                 if not bloco[i].strip() or qv.indptr[i] == qv.indptr[i + 1]:

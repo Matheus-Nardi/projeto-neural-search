@@ -62,6 +62,7 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 |---|---|
 | `/` | Loja com os populares |
 | `/buscar?q=...&metodo=...` | Resultados da busca |
+| `/jogo/{parent_asin}?q=` | Detalhes do jogo e peso de cada termo no TF-IDF e no BM25 |
 | `/comparar/{query_id}` | Métodos lado a lado, destacando o jogo correto |
 | `/metricas` | Tabelas e gráficos |
 
@@ -92,7 +93,10 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 
 - **Feito (26/11):** T00, T01 e T03 integradas no `main`; arquivos base em `artefatos/`.
 - **Decidido:** limpar o HTML dos textos (feito); Recall@100 e NDCG@10 como métricas principais, por enquanto.
-- **Feito:** T02 integrada (baselines na validação). T13 integrada (itens suspeitos). **Decidir:** ver `pendencias.md` (grade do BM25 e outras).
+- **Feito:** T02 integrada (baselines na validação). T13 integrada (itens suspeitos). **Decidir:** ver `pendencias.md`.
+- **Feito (26/11):** BM25 e TF-IDF ajustados na validação e adotados (Recall@100: BM25 0,381; TF-IDF 0,360).
+
+- **Feito (26/11):** T14, página de detalhes com a explicação léxica (substitui o link para a Amazon).
 
 ## Pendências
 

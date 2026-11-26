@@ -3,6 +3,9 @@
 Indexa o campo ``texto`` de ``catalogo.parquet`` e ordena os candidatos por
 score BM25 decrescente, com desempate determinístico por ``parent_asin``
 crescente.
+
+Variante em relação ao BM25 padrão: cada termo da consulta é multiplicado pela
+sua contagem na consulta e também pelo IDF (ver ``scripts/tuning_bm25.py``).
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from typing import Any
 
 import bm25s
 import numpy as np
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
 from src.busca._comum import (
     carregar_catalogo_ordenado,
@@ -26,10 +30,12 @@ from src.contratos import REGISTRO, Resultado
 NOME_MOTOR: str = "bm25"
 
 # Parâmetros padrão fixados na validação (grade em consultas_val.parquet)
-K1_PADRAO: float = 1.5
-B_PADRAO: float = 0.75
+K1_PADRAO: float = 4.0
+B_PADRAO: float = 0.6
 METHOD_PADRAO: str = "lucene"
-STOPWORDS_PADRAO: str = "en"
+# "sklearn" = as 318 palavras do scikit-learn; "en" = as 33 do bm25s
+STOPWORDS_PADRAO: str = "sklearn"
+IDF_CONSULTA_PADRAO: bool = True
 # Mesma expressão de palavra usada por ``bm25s.tokenize`` (padrão do bm25s)
 TOKEN_PATTERN: str = r"(?u)\b\w\w+\b"
 
@@ -77,6 +83,7 @@ class BuscadorBM25:
         b: float = B_PADRAO,
         method: str = METHOD_PADRAO,
         stopwords: str | list[str] | None = STOPWORDS_PADRAO,
+        idf_consulta: bool = IDF_CONSULTA_PADRAO,
     ) -> None:
         t0 = time.perf_counter()
         self.dir_artefatos: Path = resolver_dir_artefatos(dir_artefatos)
@@ -84,6 +91,10 @@ class BuscadorBM25:
         self.b: float = b
         self.method: str = method
         self.stopwords: str | list[str] | None = stopwords
+        self.idf_consulta: bool = idf_consulta
+        self._lista_stopwords = (
+            sorted(ENGLISH_STOP_WORDS) if stopwords == "sklearn" else stopwords
+        )
 
         catalogo = carregar_catalogo_ordenado(self.dir_artefatos)
         self._asins: tuple[str, ...] = tuple(catalogo["parent_asin"].astype(str).tolist())
@@ -93,7 +104,7 @@ class BuscadorBM25:
         if textos and any(t.strip() for t in textos):
             tokens_corpus = bm25s.tokenize(
                 textos,
-                stopwords=stopwords,
+                stopwords=self._lista_stopwords,
                 show_progress=False,
             )
             self._indice = bm25s.BM25(
@@ -117,15 +128,39 @@ class BuscadorBM25:
 
         tokens = bm25s.tokenize(
             [consulta],
-            stopwords=self.stopwords,
+            stopwords=self._lista_stopwords,
             return_ids=False,
             show_progress=False,
         )[0]
         if not tokens:
             return []
 
-        scores = self._indice.get_scores(tokens)
+        dados = self._indice.scores["data"]
+        indices = self._indice.scores["indices"]
+        scores = np.zeros(len(self._asins), dtype=np.float32)
+        for termo, mult in Counter(tokens).items():
+            faixa = self._faixa_do_termo(termo)
+            if faixa is None:
+                continue
+            ini, fim = faixa
+            peso = mult * self._peso_idf(fim - ini)
+            scores[indices[ini:fim]] += np.float32(peso) * dados[ini:fim]
         return selecionar_top_k(scores, self._asins, k)
+
+    def _faixa_do_termo(self, termo: str) -> tuple[int, int] | None:
+        """Intervalo do termo na matriz esparsa do índice (``None`` se desconhecido)."""
+        indptr = self._indice.scores["indptr"]
+        tid = self._indice.vocab_dict.get(termo)
+        if tid is None or tid >= len(indptr) - 1:
+            return None
+        return int(indptr[tid]), int(indptr[tid + 1])
+
+    def _peso_idf(self, df: int) -> float:
+        """IDF (fórmula do Lucene) aplicado ao termo da consulta; 1.0 se desligado."""
+        if not self.idf_consulta:
+            return 1.0
+        n = len(self._asins)
+        return float(np.log(1 + (n - df + 0.5) / (df + 0.5)))
 
     def explicar(
         self,
@@ -135,10 +170,9 @@ class BuscadorBM25:
     ) -> dict[str, Any]:
         """Explica o score de ``buscar`` para um jogo: contribuição de cada termo.
 
-        O score BM25 do jogo é a soma, sobre os tokens da consulta, do score
-        pré-calculado de cada token naquele jogo (matriz esparsa do ``bm25s``).
-        Como ``buscar`` passa a lista de tokens (com repetição) para ``get_scores``,
-        um termo repetido ``m`` vezes na consulta contribui ``m`` vezes. Usa o
+        O score do jogo é a soma, sobre os termos da consulta, de
+        ``m × IDF × score do termo no jogo`` (matriz esparsa do ``bm25s``), em que
+        ``m`` é quantas vezes o termo aparece na consulta. Usa o
         tokenizador, o vocabulário e os parâmetros (k1, b, método) já carregados.
 
         Se ``texto`` (o mesmo ``texto`` do catálogo) for informado, devolve também
@@ -165,6 +199,7 @@ class BuscadorBM25:
                 "b": self.b,
                 "method": self.method,
                 "stopwords": self.stopwords,
+                "peso_consulta": "contagem × IDF" if self.idf_consulta else "contagem",
             },
             "trechos": [],
         }
@@ -173,7 +208,7 @@ class BuscadorBM25:
 
         tokens = bm25s.tokenize(
             [consulta],
-            stopwords=self.stopwords,
+            stopwords=self._lista_stopwords,
             return_ids=False,
             show_progress=False,
         )[0]
@@ -196,7 +231,8 @@ class BuscadorBM25:
             pos = np.flatnonzero(indices[ini:fim] == idx)
             base = float(base_ausencia[tid]) if base_ausencia is not None else 0.0
             por_ocorrencia = base + (float(dados[ini + int(pos[0])]) if pos.size else 0.0)
-            contribuicao = mult * por_ocorrencia
+            peso_idf = self._peso_idf(fim - ini)
+            contribuicao = mult * peso_idf * por_ocorrencia
             if contribuicao <= 0.0:
                 sem.append({"termo": termo, "motivo": "ausente neste jogo"})
                 continue
@@ -207,6 +243,7 @@ class BuscadorBM25:
                     "contribuicao": contribuicao,
                     "score_por_ocorrencia": por_ocorrencia,
                     "ocorrencias_consulta": int(mult),
+                    "idf_consulta": peso_idf,
                     "jogos_com_termo": fim - ini,
                     "n_jogos": n_docs,
                 }
