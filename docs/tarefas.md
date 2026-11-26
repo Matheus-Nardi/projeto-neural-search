@@ -25,7 +25,7 @@ Status: ⬜ a fazer · 🟦 em andamento · ✅ integrada · ⛔ bloqueada. Só 
 | T01 | Arquivos base | T00 | 1 | 27/11 | agente | ✅ |
 | T02 | Popularidade, TF-IDF e BM25 | T00 (rodar: T01) | 1 | 27/11 | agente | 🟦 |
 | T03 | Métricas | T00 | 1 | 28/11 | agente | ✅ |
-| T04 | Web: loja e busca | T00 | 1 | 27/11 | agente | 🟦 |
+| T04 | Web: loja e busca | T00 | 1 | 27/11 | agente | ✅ |
 | T05 | Benchmark exata x ANN | T00 | 1 | 28/11 | agente | ⬜ |
 | I01 | Entregar resultados e vetores neurais | T01 | 2 | 28/11 | Italo | ⬜ |
 | T06 | Importar o motor neural | I01 | 2 | 29/11 | agente | ⬜ |
