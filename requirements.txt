@@ -1,8 +1,29 @@
-# Fase de exploração
+# Dependências principais (CPU, sem PyTorch nem modelos neurais)
+# Para dependências de embeddings/neural, ver requirements-neural.txt
+
+# Dados e cálculo numérico
 duckdb
 pandas
+pyarrow
+numpy
+scikit-learn
+
+# Busca lexical e busca vetorial (CPU)
+bm25s
+faiss-cpu
+
+# Demo web
+fastapi
+uvicorn
+jinja2
+python-multipart
+
+# Testes e cliente HTTP
+pytest
+httpx
+
+# Gráficos e notebooks de exploração
 matplotlib
 jupyterlab
 ipykernel
-ipywidgets    # barra de progresso do DuckDB no Jupyter
-scikit-learn  # classificação jogo/não jogo dos itens sem categoria
+ipywidgets
