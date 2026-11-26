@@ -87,7 +87,8 @@ def test_pagina_inicial_com_fixtures_mostra_populares_e_aviso_teste(dir_fixtures
 
     # Garante que a marca Amazon não apareça fora dos links externos dos produtos
     html_sem_links = re.sub(r"https://www\.amazon\.com/dp/[A-Za-z0-9]+", "", html)
-    assert "amazon" not in html_sem_links.lower()
+    # "Amazontins" é o nome próprio da loja (Tocantins/UNITINS); só ele é liberado
+    assert "amazon" not in html_sem_links.lower().replace("amazontins", "")
 
 
 def test_pagina_inicial_usa_popularidade_real_quando_existe(tmp_path: Path) -> None:
