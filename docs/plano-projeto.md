@@ -92,9 +92,11 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 
 - **Feito (26/11):** T00, T01 e T03 integradas no `main`; arquivos base em `artefatos/`.
 - **Decidido:** limpar o HTML dos textos (feito); Recall@100 e NDCG@10 como métricas principais, por enquanto.
-- **Feito:** T02 integrada (baselines na validação). T13 integrada (itens suspeitos). **Decidir:** ampliar a grade do BM25.
+- **Feito:** T02 integrada (baselines na validação). T13 integrada (itens suspeitos). **Decidir:** ver `pendencias.md` (grade do BM25 e outras).
 
 ## Pendências
+
+Sugestões aguardando avaliação e próximas tarefas: [`pendencias.md`](pendencias.md).
 
 - Italo: modelos usados (BGE-M3? BLaIR?), embeddings completos ou amostra, BM25/TF-IDF já feitos?
 - Confirmar com a professora se a demo conta para a nota.

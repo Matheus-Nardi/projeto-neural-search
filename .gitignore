@@ -6,6 +6,7 @@ artefatos/
 *.jsonl
 *.jsonl.gz
 *.faiss
+*.zip
 
 # Python
 .venv/
