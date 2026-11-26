@@ -252,8 +252,7 @@ Busca em grade em etapas; metade mais antiga da validação (A) escolhe, a mais 
 ## 2026-11-26 — Detalhes do jogo e explicação léxica (T14)
 
 - Vi que o link para a Amazon podia abrir outra versão do produto. → **Decidimos** substituí-lo por uma página interna (`/jogo/{parent_asin}`) com metadados e a contribuição de cada termo no TF-IDF e no BM25. A soma das contribuições bate com o score do motor (testado). *(seções 3, 6)*
-- Vi que `call` é stopword na lista do scikit-learn: no TF-IDF, "call of duty" vira só `duty`; o BM25 mantém `call`.
-  → **Precisamos decidir** junto com a questão das listas de stopwords (revisão dos baselines), sempre na validação. *(seções 3, 7)*
+- Vi que `call` é stopword na lista do scikit-learn, o que reduzia "call of duty" a `duty` no TF-IDF. → Com o ajuste final, o BM25 passou a usar a mesma lista e também descarta `call`; ver "Ajuste final adotado". *(seções 3, 7)*
 - Vi que a explicação por palavra vale só para os métodos léxicos. → Na tela, avisamos que ela não explica o ranking neural, híbrido ou de popularidade. *(seções 6, 7)*
 
 ## 2026-11-26 — Ajuste final adotado (BM25 e TF-IDF)
@@ -272,3 +271,55 @@ Ordem: nova grade do BM25, rodada extra do TF-IDF, extensão das bordas e adoç�
 - Vi que a lista de 318 stopwords inclui palavras presentes em nomes de jogos, como "call" e "fire".
   → Limitação a declarar: "Call of Duty" é buscado como "duty". O ganho médio é positivo, mas casos assim não foram medidos. *(seção 7)*
 - Limite: busca em etapas (não testa todas as combinações), poucas dezenas de configurações por método e validação reutilizada; o número independente é o do teste, ainda não avaliado. *(seção 7)*
+
+## 2026-11-26 — Modo "sem cola" (T09, validação)
+
+Fonte: `python -m src.avaliacao.sem_cola` e `notas/T09.md` (integrada no `main`; saídas reproduzidas e conferidas pelo coordenador).
+
+- Vi que 456 das 14.595 consultas (3,12%) citam o título completo. Apagando o título, o Recall@100 nesse grupo cai de 0,888 para 0,386 no BM25 e de 0,897 para 0,360 no TF-IDF; o NDCG@10, de 0,411 para 0,136 e de 0,342 para 0,108. A popularidade (controle) não muda.
+  → Nesse grupo, boa parte do acerto léxico depende do nome. **Decidimos** reportar como verificação de robustez. *(seções 5, 7)*
+- Vi que na validação inteira o Recall@100 cai 1,6 ponto (BM25 0,381 → 0,365; TF-IDF 0,360 → 0,343) e a ordem entre os métodos não muda.
+  → A citação do título infla pouco a média. O conjunto completo continua sendo a avaliação principal. *(seções 5, 7)*
+- Vi menções parciais em 145 das 456 consultas após a remoção (31,8%). Em sentido contrário, apagar títulos formados por palavras comuns também retira descrição legítima (não medido).
+  → **Precisamos** declarar as duas coisas: a queda é uma estimativa e não um limite estrito. *(seção 7)*
+- **Precisamos** enviar `artefatos/sem_cola/consultas_val_sem_cola.parquet` ao Italo para medir o neural nas mesmas consultas. *(seções 5, 6)*
+
+## 2026-11-26 — Revisão da seção 1
+
+Fonte: consulta DuckDB sobre `raw/` (usuários com uma única linha de avaliação) e `src.busca.bm25` (exemplo `val_08279`).
+
+- Vi que os **72,2%** de usuários com uma única avaliação são do recorte *Video Games* inteiro (2.766.656 usuários); entre os 917.760 que avaliaram jogos, **75,3%** têm uma única avaliação de jogo.
+  → **Decidimos** justificar a busca textual com os 75% nas seções 1 e 2. O Documento de Escopo no Google Docs não foi conferido. *(seções 1, 2)*
+- Vi que no exemplo `val_08279` o BM25 coloca o jogo relevante em 1º e o TF-IDF em 10º.
+  → O quadro do exemplo virou a Figura 1 (`figuras/06_exemplo_consulta.tex`), que mostra só o BM25. O contraste com o TF-IDF fica como opção para a apresentação. *(seções 1, 3)*
+
+## 2026-11-26 — Limites dos léxicos vistos ao desenhar a demo (validação)
+
+Fonte: `PYTHONPATH=. python scripts/consulta_empates_e_cobertura_lexica.py`.
+
+- Vi que em **8.717 das 14.595 consultas (59,7%)** nem o BM25 nem o TF-IDF trazem o jogo certo no top 100.
+  → É o espaço que o neural e o híbrido podem ocupar. **Precisamos** medir quantas dessas consultas eles resolvem. *(seções 5, 6)*
+- Vi o jogo certo com **score idêntico** ao de outro item em 195 dos 5.558 acertos no top 100 do BM25 (88 dos 3.045 no top 10) e em 116 dos 5.254 do TF-IDF (43 dos 2.410). Na demo, versões do mesmo jogo para plataformas diferentes aparecem empatadas (ex.: "My Time at Portia", Xbox One e PS4); não foi medido quantos empates são desse tipo.
+  → A posição entre empatados depende do desempate, não do método. **Precisamos** declarar a limitação. *(seções 5, 7)*
+
+## 2026-11-26 — Seção 1 no Google Docs
+
+Fonte: documento "Amazontins - Projeto A2" (antigo Documento de Escopo).
+
+- Enviada a seção 1, com os três [PENDENTE], no lugar de "2 Construção do documento"; "Definição do dataset" passou a ser a seção 2. A Figura 1 ficou como marcador amarelo. *(seção 1)*
+- Vi que a seção 4 do Docs está atrás dos arquivos locais: 72% em vez de 75% (4.1), 12.227 consultas em vez de 12.085 (4.3), remoção dos 57.967 pares repetidos, quando só os textos repetidos são removidos (4.4), e link da Amazon na saída (4.5).
+  → **Precisamos** atualizar o Docs, conferir as remissões "(ver seção N)" e a numeração das figuras. *(seções 1, 2)*
+- *(26/11, atualização)* Seção 4 do Docs igualada à seção 2 local e figuras do Docs numeradas de 1 a 6. Recalculado em `raw/` (DuckDB, deduplicado por `(user_id, parent_asin, text)`): **80,8%** das avaliações de jogos do teste (até março/2023) vêm de usuários sem avaliação de jogo no treino (o valor anterior, 82,7%, era do teste completo sem deduplicar); nota 1 nos jogos de 10,8% / 17,1% / 16,2%; 307 mil avaliações no teste cortado (recorte completo).
+  → **Precisamos** atualizar no Docs a tabela 7 e as subseções 3.10, 3.11 e 5, que ainda trazem valores da exploração (1,9% com título e pares repetidos não tratados). *(seções 2, 3, 7)*
+
+## 2026-11-26 — Acabamento visual da demo
+
+- Vi que os cards repetiam o título na descrição e mostravam código e score sem leitura para quem assiste.
+  → **Decidimos** (Matheus, 26/11) redesenhar a loja: sem descrição, `parent_asin` e score no card; score vira barra relativa ao 1º resultado do mesmo método (não compara métodos) e cada resultado léxico mostra as 3 palavras de maior contribuição. *(seção 6, demo)*
+- Vi, em medição informal após aquecimento (3 pedidos por método), a página de busca em cerca de 20 ms no BM25 e 140 ms no TF-IDF. As palavras por resultado são calculadas depois da busca e ficam fora do "Tempo da busca" exibido.
+  → Esse tempo de página **não** vale como latência do motor; a oficial segue em script próprio. *(seção 4)*
+
+## 2026-11-26 — Revisão e reorganização do Google Docs
+
+- Vi erros e contradições no documento: pares repetidos descritos como não tratados, teste sem a data de corte nas tabelas, catálogo tratado como só de jogos e justificativa trocada para o ajuste na validação.
+  → **Decidimos** (Matheus) corrigir, remover a antiga 3.11 e reunir as antigas seções 2, 3 e 4 em "2 Dados, definição de relevância e divisão temporal" (2.1 a 2.7); a antiga 5 virou a 3, com o modelo neural [PENDENTE]. As tabelas e figuras da exploração foram mantidas. *(seções 2, 3)*

@@ -1,0 +1,71 @@
+% Figura da seção 1: exemplo de consulta no BM25 (validação, val_08279).
+% Dados: artefatos/consultas_val.parquet, catalogo.parquet e resultados/bm25_val.parquet.
+% Gerar (a partir de docs/figuras/):
+%   pdflatex 06_exemplo_consulta.tex
+%   pdftoppm -png -r 300 -singlefile 06_exemplo_consulta.pdf 06_exemplo_consulta
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amssymb}
+\usepackage{array}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+
+\definecolor{termo}{HTML}{FFE08A}
+\definecolor{acerto}{HTML}{1B7F4B}
+\definecolor{fundo}{HTML}{F4F5F7}
+\definecolor{borda}{HTML}{5A6270}
+
+% Termo que a consulta e o jogo têm em comum (negrito mantém o destaque em preto e branco)
+\newcommand{\hit}[1]{{\setlength{\fboxsep}{1pt}\colorbox{termo}{\strut\bfseries #1}}}
+
+\begin{document}
+\begin{tikzpicture}[
+  font=\small,
+  caixa/.style={draw=borda, rounded corners=3pt, fill=fundo, inner sep=7pt, line width=0.6pt},
+  seta/.style={-{Stealth[length=2.5mm]}, line width=0.9pt, draw=borda},
+  rotulo/.style={font=\footnotesize, text=borda},
+]
+
+% 1. Entrada
+\node[caixa, text width=11.6cm] (review) {%
+  \textbf{1. Avaliação usada como consulta} {\footnotesize (nota 4)}\\[3pt]
+  \raggedright ``\hit{Monopoly} is cool. Tried playing \hit{risk}. I didn't understand how and theres
+  no \mbox{instructions}. \hit{Trivial} \hit{pursuit} is ok\dots{} a little boring.''};
+
+% 2. Busca
+\node[caixa, text width=5.2cm, align=center, below=1.55cm of review.south, anchor=north, xshift=3.1cm] (bm25) {%
+  \textbf{2. BM25}\\ pontua os jogos pelos\\ termos em comum com a consulta};
+
+\node[cylinder, shape border rotate=90, aspect=0.22, draw=borda, fill=white, line width=0.6pt,
+      text width=3.9cm, align=center, inner sep=5pt, left=1.0cm of bm25] (catalogo) {%
+  \textbf{Catálogo}\\ 46.533 jogos\\ {\footnotesize título, \emph{features} e descrição}};
+
+% 3. Saída
+\node[caixa, text width=11.6cm, below=1.15cm of bm25.south, anchor=north, xshift=-3.1cm] (lista) {%
+  \textbf{3. Lista ordenada} {\footnotesize (3 primeiras posições)}\\[4pt]
+  \begin{tabular}{@{}c@{\hspace{8pt}}>{\leavevmode}p{8.4cm}@{\hspace{6pt}}r@{}}
+    \color{borda}Posição & \color{borda}Jogo & \color{borda}Pontuação\\[2pt]
+    \color{acerto}\bfseries 1 &
+      {\color{acerto}\bfseries Hasbro Game Night (Nintendo Switch) $\checkmark$}\newline
+      {\footnotesize ``Includes three of your favorite Hasbro games - \hit{Monopoly},
+      \hit{Trivial} \hit{Pursuit}, and \hit{Risk}''} &
+      \color{acerto}\bfseries 53,28\\[2pt]
+    2 & Trivial Pursuit - Nintendo Wii & 50,55\\
+    3 & Trivial Pursuit (Jewel Case) - PC & 41,34\\
+  \end{tabular}};
+
+% Fluxo principal
+\draw[seta] ([xshift=3.1cm]review.south) -- node[rotulo, right] {texto} (bm25.north);
+\draw[seta] (catalogo.east) -- (bm25.west);
+\draw[seta] (bm25.south) -- ([xshift=3.1cm]lista.north);
+
+% Gabarito: caminho que não passa pela busca
+\draw[seta, dashed, draw=acerto]
+  (review.west) -- ++(-0.8cm,0)
+  |- node[pos=0.25, rotate=90, above, font=\footnotesize, text=acerto]
+       {gabarito: jogo avaliado (não entra na busca)}
+  ([yshift=-0.1cm]lista.west);
+\end{tikzpicture}
+\end{document}
