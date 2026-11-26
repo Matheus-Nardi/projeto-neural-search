@@ -4,6 +4,15 @@
     <span class="card-score">{{ badge_extra }}</span>
   </div>
 
+  {% if item.categoria_suspeita %}
+  <div class="card-selo-suspeito">
+    <span
+      class="selo-suspeito"
+      title="{{ item.motivo_suspeito or 'Item sinalizado como categoria suspeita' }}"
+    >categoria suspeita</span>
+  </div>
+  {% endif %}
+
   <div class="card-img-caixa">
     {% if item.imagem %}
     <img

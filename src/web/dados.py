@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -76,6 +76,9 @@ def normalizar_item_catalogo(registro: dict[str, Any]) -> dict[str, Any]:
         "nota_media_treino": nota_media,
         "n_reviews_treino": n_reviews,
         "url_loja": f"https://www.amazon.com/dp/{asin}",
+        "categoria_suspeita": False,
+        "motivo_suspeito": None,
+        "origem_suspeito": None,
     }
 
 
@@ -125,6 +128,7 @@ class RepositorioCatalogo:
     dados_sinteticos: bool
     popularidade_real_disponivel: bool
     origem_dados: str
+    suspeitos_por_asin: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @property
     def total_jogos(self) -> int:
@@ -148,13 +152,53 @@ class RepositorioCatalogo:
         return saida
 
 
-def _indexar_catalogo(df_cat: pd.DataFrame) -> dict[str, dict[str, Any]]:
+def _carregar_suspeitos(raiz: Path) -> dict[str, dict[str, str]]:
+    """Lê ``itens_suspeitos.parquet`` em modo somente leitura, se existir."""
+    caminho = raiz / "itens_suspeitos.parquet"
+    if not caminho.exists():
+        return {}
+    try:
+        df_susp = pd.read_parquet(caminho, columns=["parent_asin", "motivo", "origem"])
+    except Exception:
+        logger.warning(
+            "Não foi possível ler %s; exibindo catálogo sem marcação de suspeitos.",
+            caminho,
+            exc_info=True,
+        )
+        return {}
+
+    mapa: dict[str, dict[str, str]] = {}
+    for asin, motivo, origem in zip(
+        df_susp["parent_asin"],
+        df_susp["motivo"],
+        df_susp["origem"],
+    ):
+        asin_str = str(asin).strip()
+        if not asin_str:
+            continue
+        mapa[asin_str] = {
+            "motivo": str(motivo).strip() if motivo is not None else "",
+            "origem": str(origem).strip() if origem is not None else "",
+        }
+    return mapa
+
+
+def _indexar_catalogo(
+    df_cat: pd.DataFrame,
+    suspeitos_por_asin: dict[str, dict[str, str]] | None = None,
+) -> dict[str, dict[str, Any]]:
     """Indexa as linhas do DataFrame de catálogo por ``parent_asin``."""
+    suspeitos = suspeitos_por_asin or {}
     itens: dict[str, dict[str, Any]] = {}
     colunas = [c for c in _COLUNAS_CATALOGO if c in df_cat.columns]
     for row in df_cat[colunas].itertuples(index=False, name=None):
         reg = dict(zip(colunas, row))
         item = normalizar_item_catalogo(reg)
+        info_susp = suspeitos.get(item["parent_asin"])
+        if info_susp is not None:
+            item["categoria_suspeita"] = True
+            item["motivo_suspeito"] = info_susp["motivo"] or None
+            item["origem_suspeito"] = info_susp["origem"] or None
         itens[item["parent_asin"]] = item
     return itens
 
@@ -183,8 +227,9 @@ def carregar_repositorio_catalogo(dir_artefatos: Path | None = None) -> Reposito
     caminho_pop = raiz / "popularidade.parquet"
 
     if caminho_cat.exists():
+        suspeitos = _carregar_suspeitos(raiz)
         df_cat = pd.read_parquet(caminho_cat, columns=_COLUNAS_CATALOGO)
-        itens = _indexar_catalogo(df_cat)
+        itens = _indexar_catalogo(df_cat, suspeitos)
         eh_sintetico = any(eh_asin_sintetico(asin) for asin in list(itens)[:20])
 
         if caminho_pop.exists():
@@ -217,6 +262,7 @@ def carregar_repositorio_catalogo(dir_artefatos: Path | None = None) -> Reposito
             dados_sinteticos=eh_sintetico,
             popularidade_real_disponivel=pop_real,
             origem_dados=origem,
+            suspeitos_por_asin=suspeitos,
         )
 
     logger.warning(
