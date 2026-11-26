@@ -35,7 +35,7 @@ Status: ⬜ a fazer · 🟦 em andamento · ✅ integrada · ⛔ bloqueada. Só 
 | T10 | Web: controle de ANN | T04, T05 (final: T06) | 3 | 30/11 | agente | ⬜ |
 | T11 | Rodada oficial de resultados | T03, T07, T09, T06 | 3 | 30/11 | agente (sozinho) | ⬜ |
 | T12 | Docker: web e Qdrant | T04 (neural: T06) | 3 | 30/11 | agente | ⬜ |
-| T13 | Marcar itens suspeitos no catálogo | T02, T04 | 2 | 29/11 | agente | 🟦 |
+| T13 | Marcar itens suspeitos no catálogo | T02, T04 | 2 | 29/11 | agente | ✅ |
 | D01 | Seções 1 e 7 | — | 1 | 29/11 | agente + Matheus | ⬜ |
 | D02 | Fluxogramas | T00 | 2 | 01/12 | agente | ⬜ |
 | D03 | Seções 2 a 6 e 8 | T11, T05 | 4 | 02/12 | agente + dupla | ⬜ |

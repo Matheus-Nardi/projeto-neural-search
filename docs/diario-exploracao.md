@@ -206,3 +206,11 @@ Fonte dos números: `scripts/consultas_comentarios_professora.py` e `scripts/con
 - Vi que a melhor combinação do BM25 está na **borda da grade** (maior `k1` = 1,5 e maior `b` = 0,75).
   → **Precisamos decidir** se ampliamos a grade na validação, antes de olhar o teste, para não subestimar o BM25. *(seções 3, 7)*
 - Marcação de itens suspeitos: **decidimos** (Matheus, 26/11) sinalizar sem remover e declarar a limitação. *(seção 7)*
+
+## 2026-11-26 — Itens suspeitos marcados (T13), `python -m src.dados.suspeitos --relatorio-validacao`
+
+- Foram marcados **792 de 46.533 itens** (787 por regra em 20 categorias e 5 manuais), sem alterar catálogo nem consultas. A amostra das categorias incluídas (semente 42, conferida pelo agente, não pela dupla) teve 33 jogos reais em 249 itens. O limiar de inclusão não foi uniforme entre categorias, e a marcação é incompleta. *(seção 7)*
+- Vi, na validação, **604 consultas (4,14%)** com gabarito suspeito. Fração de posições suspeitas no top 10 / top 100: popularidade 10,00% / 7,00%; TF-IDF 4,19% / 3,18%; BM25 **13,03% / 7,34%**. *(seções 5, 7)*
+- Vi que os suspeitos mais frequentes no top 10 do BM25 são livros com textos de 11 mil a 20 mil caracteres (mediana do catálogo: 865).
+  → Hipótese: textos longos atraem as consultas longas no BM25. **Precisamos** testar ao ampliar a grade de `b`. *(seções 6, 7)*
+- **Precisamos decidir** quatro casos duvidosos (consoles ou sensores com jogo incluído e um estojo com descrição de jogo), listados em `notas/T13.md`. *(seção 7)*

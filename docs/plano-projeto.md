@@ -92,7 +92,7 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 
 - **Feito (26/11):** T00, T01 e T03 integradas no `main`; arquivos base em `artefatos/`.
 - **Decidido:** limpar o HTML dos textos (feito); Recall@100 e NDCG@10 como métricas principais, por enquanto.
-- **Feito:** T02 integrada (baselines na validação). **Em andamento:** T13 (itens suspeitos). **Decidir:** ampliar a grade do BM25.
+- **Feito:** T02 integrada (baselines na validação). T13 integrada (itens suspeitos). **Decidir:** ampliar a grade do BM25.
 
 ## Pendências
 
