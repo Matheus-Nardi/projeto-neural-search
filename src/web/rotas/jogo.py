@@ -1,0 +1,61 @@
+"""Página de detalhes do jogo, com a explicação do TF-IDF e do BM25 (T14)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Query, Request
+from fastapi.responses import HTMLResponse
+
+from src.web.dependencias import contexto_base, obter_estado, templates
+from src.web.explicacao import METODOS_LEXICOS, montar_bloco, parametros_query
+from src.web.motores import rotulo_motor
+
+router = APIRouter()
+
+
+@router.get("/jogo/{parent_asin}", response_class=HTMLResponse)
+def detalhes_jogo(
+    request: Request,
+    parent_asin: str,
+    q: str = Query(default="", max_length=2000),
+    metodo: str = Query(default="", max_length=100),
+) -> HTMLResponse:
+    """Metadados do jogo e, com ``q``, a contribuição de cada termo no TF-IDF e no BM25."""
+    estado = obter_estado(request)
+    consulta = q.strip()
+    origem = metodo.strip()
+    item = estado.catalogo.obter_item(parent_asin)
+
+    ctx = contexto_base(
+        request,
+        titulo_pagina=(
+            f"{item['titulo']} — detalhes — Amazontins" if item else "Jogo não encontrado — Amazontins"
+        ),
+        consulta=consulta,
+        metodo_selecionado=origem or None,
+    )
+    ctx.update(
+        {
+            "item": item,
+            "parent_asin": parent_asin,
+            "metodo_origem": origem,
+            "rotulo_origem": rotulo_motor(origem) if origem else "",
+            "origem_nao_lexica": bool(consulta and origem and origem not in METODOS_LEXICOS),
+            "link_voltar": (
+                f"/buscar?{parametros_query(consulta, origem)}" if consulta else "/"
+            ),
+            "blocos": [],
+        }
+    )
+
+    if item is None:
+        return templates.TemplateResponse(request, "jogo.html", ctx, status_code=404)
+
+    if consulta:
+        ctx["blocos"] = [
+            montar_bloco(estado.motores.registro, nome, consulta, item["parent_asin"], item["texto"])
+            for nome in METODOS_LEXICOS
+        ]
+    return templates.TemplateResponse(request, "jogo.html", ctx)
+

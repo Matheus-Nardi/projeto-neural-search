@@ -42,7 +42,7 @@
   </div>
 
   <h2 class="card-titulo" title="{{ item.titulo }}">
-    <a href="{{ item.url_loja }}" target="_blank" rel="noopener noreferrer">
+    <a href="{{ link_jogo(item.parent_asin, consulta, metodo_selecionado) }}">
       {{ item.titulo }}
     </a>
   </h2>
@@ -69,8 +69,8 @@
   {% endif %}
 
   <div class="card-rodape">
-    <a href="{{ item.url_loja }}" target="_blank" rel="noopener noreferrer" class="btn-acao-primaria">
-      Ver produto
+    <a href="{{ link_jogo(item.parent_asin, consulta, metodo_selecionado) }}" class="btn-acao-primaria">
+      Ver detalhes
     </a>
     <span class="card-asin">{{ item.parent_asin }}</span>
   </div>
