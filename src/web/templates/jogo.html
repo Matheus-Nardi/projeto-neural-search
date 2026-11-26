@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block conteudo %}
+{% if not item %}
+<div class="estado-vazio" role="alert">
+  <h1 class="titulo-secao">Jogo não encontrado</h1>
+  <p class="subtitulo-secao">
+    Nenhum jogo com o código <code>{{ parent_asin }}</code> no catálogo carregado.
+  </p>
+  <p><a href="/">Voltar à loja</a></p>
+</div>
+{% else %}
+
+<p class="jogo-voltar"><a href="{{ link_voltar }}">&larr; {% if consulta %}Voltar aos resultados{% else %}Voltar à loja{% endif %}</a></p>
+
+<section class="jogo-ficha" aria-label="Metadados do jogo">
+  <div class="jogo-imagem">
+    {% if item.imagem %}
+    <img src="{{ item.imagem }}" alt="{{ item.titulo }}" class="jogo-img"
+         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+    <div class="card-img-fallback" hidden><span>Imagem indisponível</span></div>
+    {% else %}
+    <div class="card-img-fallback"><span>Sem imagem no catálogo</span></div>
+    {% endif %}
+  </div>
+
+  <div class="jogo-dados">
+    <h1 class="jogo-titulo">{{ item.titulo }}</h1>
+    {% if item.categoria_suspeita %}
+    <span class="selo-suspeito" title="{{ item.motivo_suspeito or 'Item sinalizado como categoria suspeita' }}">categoria suspeita</span>
+    {% if item.motivo_suspeito %}<span class="jogo-motivo">{{ item.motivo_suspeito }}</span>{% endif %}
+    {% endif %}
+    <dl class="jogo-meta">
+      <dt>Preço</dt>
+      <dd>{{ item.preco | preco_usd }}</dd>
+      <dt>Nota média (treino)</dt>
+      <dd>
+        {% if item.nota_media_treino is not none %}
+        &#9733; {{ item.nota_media_treino | nota_fmt }}
+        {% else %}Sem nota no treino{% endif %}
+      </dd>
+      <dt>Reviews no treino</dt>
+      <dd>{{ item.n_reviews_treino | inteiro_fmt }}</dd>
+      <dt>parent_asin</dt>
+      <dd><code>{{ item.parent_asin }}</code></dd>
+    </dl>
+  </div>
+</section>
+
+<section class="jogo-consulta" aria-label="Consulta a explicar">
+  <form method="get" action="/jogo/{{ item.parent_asin | urlencode }}" class="jogo-consulta-form">
+    <label for="jogo-q"><strong>Explicar uma consulta neste jogo</strong></label>
+    <div class="jogo-consulta-linha">
+      <input id="jogo-q" type="text" name="q" value="{{ consulta }}" maxlength="2000"
+             placeholder="Ex.: farm, open world rpg, world of warcraft..." class="jogo-consulta-input">
+      {% if metodo_origem %}<input type="hidden" name="metodo" value="{{ metodo_origem }}">{% endif %}
+      <button type="submit" class="btn-acao-primaria">Explicar</button>
+    </div>
+  </form>
+  {% if consulta %}
+  <p class="jogo-consulta-atual">Consulta: <q class="consulta-exibida">{{ consulta }}</q></p>
+  {% endif %}
+</section>
+
+{% if consulta %}
+{% if origem_nao_lexica %}
+<div class="faixa-aviso aviso-origem" role="note">
+  <span>
+    Você chegou aqui pelo método <strong>{{ rotulo_origem }}</strong>. A explicação abaixo é
+    <strong>léxica</strong> (TF-IDF e BM25) e <strong>não explica o ranking desse método</strong>:
+    ela só mostra quais palavras da consulta casam com o texto deste jogo.
+  </span>
+</div>
+{% endif %}
+<div class="faixa-aviso aviso-escala" role="note">
+  <span>
+    <strong>Atenção:</strong> os scores têm escalas diferentes e <strong>não se comparam
+    diretamente</strong> — o TF-IDF é um cosseno (entre 0 e 1) e o BM25 é uma soma sem teto.
+    Compare as posições no top 100, não os valores.
+  </span>
+</div>
+
+<div class="explicacao-grade">
+  {% for bloco in blocos %}
+  <section class="explicacao-bloco {% if bloco.metodo == metodo_origem %}explicacao-origem{% endif %}"
+           id="explicacao-{{ bloco.metodo }}" aria-label="Explicação {{ bloco.rotulo }}">
+    <h2 class="explicacao-titulo">{{ bloco.rotulo }}</h2>
+
+    {% if not bloco.disponivel %}
+    <div class="estado-erro" role="alert"><strong>Sem explicação:</strong> {{ bloco.erro }}</div>
+    {% else %}
+    <div class="explicacao-resumo">
+      <div>
+        <span class="explicacao-rotulo">Score total</span>
+        <span class="explicacao-valor">{{ "%.4f"|format(bloco.score) }}</span>
+      </div>
+      <div>
+        <span class="explicacao-rotulo">Posição</span>
+        <span class="explicacao-valor">
+          {% if bloco.posicao is not none %}#{{ bloco.posicao }} <small>no top 100</small>{% else %}fora do top 100{% endif %}
+        </span>
+      </div>
+    </div>
+
+    <p class="explicacao-params">
+      {% for nome, valor in bloco.parametros %}<span class="chip-param">{{ nome }} = {{ valor }}</span>{% endfor %}
+    </p>
+
+    {% if bloco.termos %}
+    <table class="explicacao-tabela">
+      <thead>
+        <tr>
+          <th>Termo</th>
+          {% if bloco.metodo == 'tfidf' %}
+          <th class="num" title="peso do termo no vetor (L2) da consulta">Peso consulta</th>
+          <th class="num" title="peso do termo no vetor (L2) do jogo">Peso jogo</th>
+          {% else %}
+          <th class="num" title="vezes que o termo aparece na consulta">× consulta</th>
+          <th class="num" title="vezes que o termo aparece no texto do jogo">× jogo</th>
+          {% endif %}
+          <th class="num">Contribuição</th>
+          <th class="num">% do score</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in bloco.termos %}
+        <tr>
+          <td class="termo">
+            <code>{{ t.termo }}</code>{% if t.tipo == 'bigrama' %} <span class="chip-param">bigrama</span>{% endif %}
+          </td>
+          {% if bloco.metodo == 'tfidf' %}
+          <td class="num">{{ "%.4f"|format(t.peso_consulta) }}</td>
+          <td class="num">{{ "%.4f"|format(t.peso_documento) }}</td>
+          {% else %}
+          <td class="num">{{ t.ocorrencias_consulta }}</td>
+          <td class="num">{{ t.ocorrencias_jogo if t.ocorrencias_jogo is defined else "—" }}</td>
+          {% endif %}
+          <td class="num"><strong>{{ "%.4f"|format(t.contribuicao) }}</strong></td>
+          <td class="num pct">
+            <span class="pct-barra"><span style="width: {{ '%.1f'|format(t.percentual) }}%"></span></span>
+            {{ "%.1f"|format(t.percentual) }}%
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="estado-vazio-inline">
+      Nenhum termo da consulta contribui para este jogo neste método (score 0).
+    </p>
+    {% endif %}
+
+    {% if bloco.sem_contribuicao %}
+    <div class="sem-contribuicao">
+      <strong>Termos da consulta sem contribuição:</strong>
+      <ul>
+        {% for s in bloco.sem_contribuicao %}
+        <li><code>{{ s.termo }}</code> — {{ s.motivo }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <h3 class="explicacao-subtitulo">Texto do catálogo com destaque
+      <small>({{ bloco.n_trechos }} trecho{{ "s" if bloco.n_trechos != 1 }}; quanto mais forte a cor, maior a contribuição)</small>
+    </h3>
+    <div class="texto-destacado">{% if item.texto %}{{ bloco.texto_destacado }}{% else %}Sem texto no catálogo.{% endif %}</div>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+
+<details class="como-calcula">
+  <summary>Como cada contribuição é calculada</summary>
+  <p><strong>TF-IDF.</strong> Consulta e jogo viram vetores com um peso por termo (frequência × IDF) normalizados
+    (norma L2). O score é o cosseno, ou seja, a soma sobre os termos de
+    <code>peso na consulta × peso no jogo</code>; cada parcela é a contribuição do termo.
+    Termos que só existem em um dos lados valem 0. Bigramas (duas palavras seguidas, depois de remover stopwords) contam como termos.</p>
+  <p><strong>BM25.</strong> Cada termo tem um score por jogo
+    <code>IDF × tf·(k1+1) / (tf + k1·(1 − b + b·tamanho/tamanho médio))</code>, onde <code>tf</code> é a
+    contagem do termo no jogo. O score do jogo é a soma desses valores sobre os termos da consulta
+    (termo repetido na consulta conta repetido).</p>
+</details>
+
+{% else %}
+<section class="jogo-texto" aria-label="Texto do catálogo">
+  <h2 class="explicacao-subtitulo">Texto do catálogo <small>(o que os motores léxicos leem)</small></h2>
+  <div class="texto-destacado">{% if item.texto %}{{ item.texto }}{% else %}Sem texto no catálogo.{% endif %}</div>
+  <p class="subtitulo-secao">Digite uma consulta acima para ver como o TF-IDF e o BM25 pontuam este jogo.</p>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -32,7 +32,6 @@ def _enriquecer_resultados(
                 "preco": None,
                 "nota_media_treino": None,
                 "n_reviews_treino": 0,
-                "url_loja": f"https://www.amazon.com/dp/{res.parent_asin}",
             }
         else:
             meta = dict(meta)

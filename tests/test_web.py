@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pandas as pd
+import pytest
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
 
@@ -81,14 +82,15 @@ def test_pagina_inicial_com_fixtures_mostra_populares_e_aviso_teste(dir_fixtures
     assert "Amazontins" in html
     assert "Demo acadêmica" in html
     assert "dados de teste" in html.lower()
-    assert f"https://www.amazon.com/dp/{primeiro_asin}" in html
+    assert f'href="/jogo/{primeiro_asin}"' in html
+    assert "Ver detalhes" in html
     assert "Sem imagem no catálogo" in html
     assert "Preço não informado" in html
 
-    # Garante que a marca Amazon não apareça fora dos links externos dos produtos
-    html_sem_links = re.sub(r"https://www\.amazon\.com/dp/[A-Za-z0-9]+", "", html)
+    # A interface não redireciona mais para a Amazon (nem há link externo de produto)
     # "Amazontins" é o nome próprio da loja (Tocantins/UNITINS); só ele é liberado
-    assert "amazon" not in html_sem_links.lower().replace("amazontins", "")
+    assert "amazon" not in html.lower().replace("amazontins", "")
+    assert "Ver produto" not in html
 
 
 def test_pagina_inicial_usa_popularidade_real_quando_existe(tmp_path: Path) -> None:
@@ -129,7 +131,8 @@ def test_busca_com_motor_real_em_dados_reais_omite_aviso_teste(tmp_path: Path) -
     assert "The Legend of Test: Breath of Code" in html
     assert "Tactical Grid Championship" in html
     assert "Tempo da busca:" in html
-    assert "https://www.amazon.com/dp/B0REAL0001" in html
+    assert 'href="/jogo/B0REAL0001?q=adventure&amp;metodo=bm25"' in html
+    assert "amazon.com" not in html
     assert "Preço não informado" in html
     assert "dados de teste" not in html.lower()
 
@@ -151,7 +154,8 @@ def test_busca_motor_falso_e_htmx(dir_fixtures: Path) -> None:
         assert "<!DOCTYPE html>" in resp_completa.text
         assert "Tempo da busca:" in resp_completa.text
         assert "dados de teste" in resp_completa.text.lower()
-        assert "https://www.amazon.com/dp/B00GAME" in resp_completa.text
+        assert 'href="/jogo/B00GAME' in resp_completa.text
+        assert "amazon.com" not in resp_completa.text
 
         resp_htmx = client.get(
             "/buscar?q=racing+drift&metodo=demo_falso&k=4",
@@ -355,3 +359,250 @@ def test_loja_funciona_normalmente_sem_arquivo_de_suspeitos(tmp_path: Path) -> N
     assert "categoria suspeita" not in resp_busca.text
     # A web só lê: não cria arquivo de suspeitos em disco
     assert not (pasta / "itens_suspeitos.parquet").exists()
+
+
+# ---------------------------------------------------------------------------
+# T14 — página de detalhes do jogo com a explicação do TF-IDF e do BM25
+# ---------------------------------------------------------------------------
+
+from src.busca.bm25 import BuscadorBM25  # noqa: E402
+from src.busca.tfidf import BuscadorTFIDF  # noqa: E402
+from src.web.explicacao import link_jogo, renderizar_destaque  # noqa: E402
+
+TEXTO_FARM = "Farm Simulator. Farming game: farm animals and grow crops on your farm."
+TEXTO_XSS = 'Harvest Farm <img src=x onerror=alert(1)> & "aspas". Relaxing farming adventure.'
+
+
+def _criar_catalogo_detalhes(pasta: Path) -> Path:
+    linhas = [
+        ("B0FARM0001", "Farm Simulator", TEXTO_FARM, 4.5, 120, 29.9),
+        ("B0FARM0002", "Harvest Farm", TEXTO_XSS, None, 0, None),
+        ("B0WOW00001", "World of Warcraft Legion", "World of Warcraft Legion. Online RPG game.", 4.0, 50, 19.9),
+        ("B0WOW00002", "World of Warcraft Classic", "World of Warcraft Classic. Online RPG with raids.", 4.2, 30, 9.9),
+        ("B0RACE0001", "Turbo Racing", "Turbo Racing. Car racing circuit.", 3.9, 10, 15.0),
+        ("B0RACE0002", "Turbo Drift", "Turbo Drift. Car drift racing.", 3.5, 5, 12.0),
+    ]
+    df_cat = pd.DataFrame(
+        [
+            {
+                "parent_asin": asin,
+                "titulo": titulo,
+                "texto": texto,
+                "imagem": None,
+                "preco": preco,
+                "nota_media_treino": nota,
+                "n_reviews_treino": n,
+            }
+            for asin, titulo, texto, nota, n, preco in linhas
+        ]
+    )
+    df_pop = pd.DataFrame(
+        [{"parent_asin": a, "n_treino": n, "posicao": i} for i, (a, _, _, _, n, _) in enumerate(linhas, 1)]
+    )
+    df_cat.to_parquet(pasta / "catalogo.parquet", index=False)
+    df_pop.to_parquet(pasta / "popularidade.parquet", index=False)
+    return pasta
+
+
+def _app_detalhes(pasta: Path, *, tfidf: bool = True, bm25: bool = True):
+    reg = RegistroBuscadores()
+    if tfidf:
+        reg.registrar(BuscadorTFIDF(pasta))
+    if bm25:
+        reg.registrar(BuscadorBM25(pasta))
+    return criar_app(dir_artefatos=pasta, registro=reg, carregar_modulos_busca=False)
+
+
+@pytest.fixture()
+def pasta_detalhes(tmp_path: Path) -> Path:
+    return _criar_catalogo_detalhes(tmp_path)
+
+
+def test_detalhes_sem_consulta_mostra_metadados_e_campo_de_consulta(pasta_detalhes: Path) -> None:
+    app = _app_detalhes(pasta_detalhes)
+    with TestClient(app) as client:
+        resp = client.get("/jogo/B0FARM0001")
+
+    assert resp.status_code == 200
+    html = resp.text
+    assert "Farm Simulator" in html
+    assert "US$ 29.90" in html
+    assert "4.5" in html and "120" in html
+    assert "B0FARM0001" in html
+    assert TEXTO_FARM in html  # texto completo do catálogo
+    assert 'name="q"' in html and "Explicar" in html
+    assert "explicacao-tabela" not in html  # sem consulta, sem explicação
+    assert "amazon" not in html.lower().replace("amazontins", "")
+
+
+def test_detalhes_com_consulta_mostra_os_dois_metodos(pasta_detalhes: Path) -> None:
+    app = _app_detalhes(pasta_detalhes)
+    with TestClient(app) as client:
+        resp = client.get("/jogo/B0FARM0001?q=farm&metodo=bm25")
+
+    assert resp.status_code == 200
+    html = resp.text
+    assert 'id="explicacao-tfidf"' in html and 'id="explicacao-bm25"' in html
+    assert html.count("<code>farm</code>") >= 2  # uma linha da tabela em cada método
+    assert "Score total" in html
+    assert "#1" in html  # o jogo de fazenda é o 1º nos dois métodos
+    assert "não se comparam" in html and "diretamente" in html
+    # "farm" destaca as 3 ocorrências de "farm"; "Farming" fica de fora
+    assert len(re.findall(r'<mark class="destaque"[^>]*>[Ff]arm</mark>', html)) == 6
+    assert not re.search(r"<mark[^>]*>Farming", html)
+    # parâmetros lidos do motor carregado
+    assert "k1 = 1.5" in html and "ngram_range = (1, 2)" in html
+    assert "não explica o ranking" not in html  # veio de um método léxico
+
+
+def test_detalhes_posicao_fora_do_top_100_e_termos_sem_contribuicao(pasta_detalhes: Path) -> None:
+    app = _app_detalhes(pasta_detalhes)
+    with TestClient(app) as client:
+        resp = client.get("/jogo/B0RACE0001?q=farm of zzzdesconhecido")
+
+    html = resp.text
+    assert resp.status_code == 200
+    assert html.count("fora do top 100") == 2
+    assert "Termos da consulta sem contribuição" in html
+    assert "stopword" in html and "fora do vocabulário" in html
+    assert "ausente neste jogo" in html
+
+
+def test_detalhes_origem_neural_avisa_que_nao_explica_o_ranking(pasta_detalhes: Path) -> None:
+    app = _app_detalhes(pasta_detalhes)
+    with TestClient(app) as client:
+        resp_neural = client.get("/jogo/B0FARM0001?q=farm&metodo=neural")
+        resp_pop = client.get("/jogo/B0FARM0001?q=farm&metodo=popularidade")
+
+    for resp in (resp_neural, resp_pop):
+        assert resp.status_code == 200
+        assert "não explica o ranking desse método" in resp.text
+        assert 'id="explicacao-tfidf"' in resp.text  # a explicação léxica continua
+
+
+def test_detalhes_asin_inexistente_devolve_404(pasta_detalhes: Path) -> None:
+    app = _app_detalhes(pasta_detalhes)
+    with TestClient(app) as client:
+        resp = client.get("/jogo/B0NAOEXISTE?q=farm")
+    assert resp.status_code == 404
+    assert "Jogo não encontrado" in resp.text
+
+
+def test_detalhes_motor_ausente_nao_derruba_a_pagina(pasta_detalhes: Path) -> None:
+    app_sem_bm25 = _app_detalhes(pasta_detalhes, bm25=False)
+    app_sem_nenhum = _app_detalhes(pasta_detalhes, tfidf=False, bm25=False)  # cai no motor falso
+    with TestClient(app_sem_bm25) as client:
+        resp = client.get("/jogo/B0FARM0001?q=farm")
+    assert resp.status_code == 200
+    assert "Motor indisponível nesta instância" in resp.text
+    assert 'id="explicacao-tfidf"' in resp.text and "<code>farm</code>" in resp.text
+
+    with TestClient(app_sem_nenhum) as client:
+        resp = client.get("/jogo/B0FARM0001?q=farm")
+    assert resp.status_code == 200
+    assert resp.text.count("Sem explicação") == 2
+
+
+def test_detalhes_escapa_consulta_e_texto_do_catalogo(pasta_detalhes: Path) -> None:
+    app = _app_detalhes(pasta_detalhes)
+    consulta = "<script>alert('xss')</script> farm"
+    with TestClient(app) as client:
+        resp_q = client.get("/jogo/B0FARM0001", params={"q": consulta, "metodo": "bm25"})
+        resp_txt = client.get("/jogo/B0FARM0002?q=farm")
+        resp_sem_q = client.get("/jogo/B0FARM0002")
+        resp_busca = client.get("/buscar", params={"q": consulta, "metodo": "bm25"})
+
+    assert resp_q.status_code == 200
+    assert "<script>alert" not in resp_q.text
+    assert "&lt;script&gt;alert" in resp_q.text
+    # nenhum <script> além dos do próprio template (htmx)
+    assert len(re.findall(r"<script\b", resp_q.text)) == 1
+    assert "<script>alert" not in resp_busca.text
+
+    for resp in (resp_txt, resp_sem_q):
+        assert resp.status_code == 200
+        assert "<img src=x" not in resp.text
+        assert "&lt;img src=x onerror=alert(1)&gt;" in resp.text
+
+
+def test_detalhes_consulta_longa_nao_quebra_link_nem_pagina(pasta_detalhes: Path) -> None:
+    app = _app_detalhes(pasta_detalhes)
+    longa = ("farm " * 400)[:2000]
+    emojis = "🎮" * 2000
+    with TestClient(app) as client:
+        resp = client.get("/jogo/B0FARM0001", params={"q": longa, "metodo": "bm25"})
+        resp_emoji = client.get("/jogo/B0FARM0001", params={"q": emojis})
+        resp_acima = client.get("/jogo/B0FARM0001", params={"q": "x" * 2001})
+        busca = client.get("/buscar", params={"q": emojis, "metodo": "tfidf"})
+        busca_longa = client.get("/buscar", params={"q": longa, "metodo": "bm25"})
+
+    assert resp.status_code == 200 and "consulta-exibida" in resp.text
+    assert resp_emoji.status_code == 200
+    assert resp_acima.status_code == 422  # a regra de 2000 caracteres é da rota
+    assert busca.status_code == 200 and busca_longa.status_code == 200
+
+    # O link do card cabe no limite e abre a página de detalhes
+    links = re.findall(r'href="(/jogo/[^"]+)"', busca_longa.text)
+    assert links
+    with TestClient(app) as client:
+        for link in links:
+            assert len(link) < 7000
+            assert client.get(link.replace("&amp;", "&")).status_code == 200
+    for link in re.findall(r'href="(/jogo/[^"]+)"', busca.text):
+        assert len(link) < 7000
+
+
+def test_link_jogo_codifica_e_limita_consulta() -> None:
+    assert link_jogo("B0FARM0001") == "/jogo/B0FARM0001"
+    assert link_jogo("B0FARM0001", "") == "/jogo/B0FARM0001"
+    assert link_jogo("B0FARM0001", "open world & rpg", "bm25") == (
+        "/jogo/B0FARM0001?q=open+world+%26+rpg&metodo=bm25"
+    )
+    assert len(link_jogo("B0FARM0001", "🎮" * 2000, "bm25")) < 7000
+
+
+def test_cards_da_busca_e_da_loja_levam_para_detalhes(pasta_detalhes: Path) -> None:
+    app = _app_detalhes(pasta_detalhes)
+    with TestClient(app) as client:
+        busca = client.get("/buscar?q=farm&metodo=tfidf")
+        loja = client.get("/")
+
+    assert "Ver detalhes" in busca.text and "Ver produto" not in busca.text
+    # título e botão apontam para a mesma página, levando consulta e método
+    assert busca.text.count('href="/jogo/B0FARM0001?q=farm&amp;metodo=tfidf"') == 2
+    assert 'href="/jogo/B0FARM0001"' in loja.text
+    assert "amazon.com" not in busca.text and "amazon.com" not in loja.text
+
+
+def test_destaque_unigrama_e_bigrama_sobrepostos_sem_html_quebrado() -> None:
+    texto = "World of <Warcraft> & more"
+    trechos = [
+        {"inicio": 0, "fim": 5, "termo": "world", "tipo": "unigrama", "contribuicao": 0.2},
+        {"inicio": 9, "fim": 19, "termo": "warcraft", "tipo": "unigrama", "contribuicao": 0.4},
+        {"inicio": 0, "fim": 19, "termo": "world warcraft", "tipo": "bigrama", "contribuicao": 0.8},
+    ]
+    html = str(renderizar_destaque(texto, trechos))
+    assert html.count("<mark") == html.count("</mark>") > 0
+    # sem <mark> aninhado: entre cada abertura e fechamento não há outra abertura
+    assert not re.search(r"<mark[^>]*>[^<]*<mark", html)
+    assert "&lt;Warcraft&gt;" in html and "&amp; more" in html
+    assert "<Warcraft>" not in html
+    # remove as marcações e sobra exatamente o texto escapado
+    sem_marcas = re.sub(r"</?mark[^>]*>", "", html)
+    assert sem_marcas == "World of &lt;Warcraft&gt; &amp; more"
+    assert "destaque-bigrama" in html
+
+
+def test_destaque_intensidade_proporcional_a_contribuicao() -> None:
+    texto = "alfa beta"
+    trechos = [
+        {"inicio": 0, "fim": 4, "termo": "alfa", "tipo": "unigrama", "contribuicao": 0.8},
+        {"inicio": 5, "fim": 9, "termo": "beta", "tipo": "unigrama", "contribuicao": 0.2},
+    ]
+    html = str(renderizar_destaque(texto, trechos))
+    intensidades = [float(v) for v in re.findall(r"--int:([0-9.]+)", html)]
+    assert intensidades == [1.0, 0.25]
+
+
+def test_destaque_sem_trechos_apenas_escapa() -> None:
+    assert str(renderizar_destaque("a < b", [])) == "a &lt; b"

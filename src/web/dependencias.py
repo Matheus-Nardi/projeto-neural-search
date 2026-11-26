@@ -10,6 +10,7 @@ from fastapi import Request
 from fastapi.templating import Jinja2Templates
 
 from src.web.dados import RepositorioCatalogo
+from src.web.explicacao import link_jogo
 from src.web.motores import GerenciadorMotores
 
 DIR_WEB = Path(__file__).resolve().parent
@@ -60,6 +61,7 @@ def criar_templates() -> Jinja2Templates:
     templates.env.filters["nota_fmt"] = _filtro_nota
     templates.env.filters["inteiro_fmt"] = _filtro_inteiro
     templates.env.filters["resumo"] = _filtro_resumo
+    templates.env.globals["link_jogo"] = link_jogo
     return templates
 
 

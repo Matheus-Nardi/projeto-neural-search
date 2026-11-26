@@ -75,7 +75,6 @@ def normalizar_item_catalogo(registro: dict[str, Any]) -> dict[str, Any]:
         "preco": preco,
         "nota_media_treino": nota_media,
         "n_reviews_treino": n_reviews,
-        "url_loja": f"https://www.amazon.com/dp/{asin}",
         "categoria_suspeita": False,
         "motivo_suspeito": None,
         "origem_suspeito": None,
