@@ -42,6 +42,22 @@ def _enriquecer_resultados(
     return itens
 
 
+def _anotar_termos(buscador: Any, consulta: str, itens: list[dict[str, Any]]) -> None:
+    """Anexa a cada resultado as palavras que mais pesaram (só motores com ``explicar``).
+
+    Fica fora do tempo medido da busca.
+    """
+    explicar = getattr(buscador, "explicar", None)
+    if not callable(explicar):
+        return
+    for item in itens:
+        try:
+            termos = explicar(consulta, item["parent_asin"])["termos"]
+        except KeyError:
+            continue
+        item["termos"] = [t["termo"] for t in termos[:3]]
+
+
 @router.get("/buscar", response_class=HTMLResponse)
 def buscar_jogos(
     request: Request,
@@ -77,6 +93,7 @@ def buscar_jogos(
             else estado.catalogo.itens_por_asin
         )
         resultados = _enriquecer_resultados(brutos, fonte_catalogo)
+        _anotar_termos(buscador, consulta, resultados)
 
     ctx = contexto_base(
         request,

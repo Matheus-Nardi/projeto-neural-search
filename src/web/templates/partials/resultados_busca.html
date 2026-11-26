@@ -6,57 +6,53 @@
   {% endif %}
 
   {% if not consulta %}
-  <div class="bloco-cabecalho-secao">
-    <div>
-      <h1 class="titulo-secao">Buscar jogos por descrição ou review</h1>
-      <p class="subtitulo-secao">
-        Digite o que você procura na barra acima e escolha o motor de busca ({{ rotulo_metodo }}).
-      </p>
-      <div class="atalhos-consulta">
-        <span>Consultas de exemplo:</span>
-        {% for exemplo in exemplos_consulta %}
-        <a
-          class="chip-consulta"
-          href="/buscar?q={{ exemplo | urlencode }}&metodo={{ metodo_selecionado | urlencode }}"
-          hx-get="/buscar?q={{ exemplo | urlencode }}&metodo={{ metodo_selecionado | urlencode }}"
-          hx-target="#resultados-busca"
-          hx-swap="outerHTML"
-          hx-push-url="true"
-        >
-          {{ exemplo }}
-        </a>
-        {% endfor %}
-      </div>
+  <div class="estado-vazio">
+    <h1 class="titulo-secao">Buscar jogos por descrição ou review</h1>
+    <p class="subtitulo-secao">Digite na barra acima ou comece por um destes:</p>
+    <div class="atalhos-consulta">
+      {% for exemplo in exemplos_consulta %}
+      <a class="chip-consulta" href="/buscar?q={{ exemplo | urlencode }}&metodo={{ metodo_selecionado | urlencode }}">{{ exemplo }}</a>
+      {% endfor %}
     </div>
   </div>
   {% else %}
   <div class="resumo-busca">
     <div class="resumo-busca-texto">
-      <strong>{{ resultados | length }}</strong> resultado(s) para
-      <strong>"{{ consulta }}"</strong> usando <strong>{{ rotulo_metodo }}</strong>
-      {% if exibir_dados_teste or usando_motor_falso %}
-      <span class="selo-teste">dados de teste</span>
-      {% endif %}
+      <h1>“{{ consulta | resumo(110) }}”</h1>
+      <p>
+        {{ resultados | length }} resultado(s)
+        {% if exibir_dados_teste or usando_motor_falso %}<span class="selo-teste">dados de teste</span>{% endif %}
+        <a class="btn-limpar" href="/buscar?metodo={{ metodo_selecionado | urlencode }}">Limpar busca</a>
+      </p>
     </div>
     {% if tempo_ms is not none %}
     <div class="resumo-busca-tempo">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z" /></svg>
       Tempo da busca: {{ "%.2f"|format(tempo_ms) }} ms
     </div>
     {% endif %}
   </div>
 
+  <nav class="abas-metodo" aria-label="Método de busca">
+    {% for motor in motores %}
+    <a href="/buscar?q={{ consulta | urlencode }}&metodo={{ motor.nome | urlencode }}"
+       class="metodo-{{ motor.nome }}" {% if motor.nome == metodo_selecionado %}aria-current="true"{% endif %}>{{ motor.rotulo }}</a>
+    {% endfor %}
+  </nav>
+
   {% if resultados %}
-  <div class="grade-jogos" aria-label="Resultados da busca">
+  <div class="grade-jogos grade-entrada" aria-label="Resultados da busca">
+    {% set maximo = resultados[0].score %}
     {% for item in resultados %}
-    {% set badge_posicao = "#" ~ item.posicao_busca %}
-    {% set badge_extra = "score " ~ ("%.4f"|format(item.score)) %}
+    {% set posicao = item.posicao_busca %}
+    {% set relevancia = (item.score / maximo * 100) if maximo > 0 else none %}
     {% include "partials/card_jogo.html" %}
     {% endfor %}
   </div>
   {% elif not erro_motor %}
   <div class="estado-vazio">
     <h2>Nenhum jogo retornado para "{{ consulta }}"</h2>
-    <p class="subtitulo-secao">Tente outro termo em inglês ou altere o motor selecionado.</p>
+    <p class="subtitulo-secao">Tente outro termo em inglês ou altere o método.</p>
   </div>
   {% endif %}
   {% endif %}

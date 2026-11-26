@@ -1,0 +1,160 @@
+/* Acabamento da loja: carregado depois de style.css */
+@font-face { font-family: "Figtree"; src: url("/static/figtree.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
+:root { --sombra: 0 1px 2px rgba(15,17,17,.06), 0 1px 8px rgba(15,17,17,.05); --sombra-alta: 0 14px 34px rgba(15,17,17,.16); }
+html, body { font-family: "Figtree", Arial, sans-serif; background: #eef1f2; font-variant-numeric: tabular-nums; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* cabeçalho em uma linha só */
+.cabecalho-principal { position: sticky; top: 0; z-index: 20; gap: 24px; padding: 12px 28px; }
+.marca-link { border: 0; padding: 0; gap: 10px; }
+.marca-nome { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.barra-busca-form { height: 46px; border-radius: 999px; align-items: center; max-width: 780px; margin: 0 auto; border: 0; transition: box-shadow .15s; }
+.barra-busca-form:focus-within { box-shadow: 0 0 0 4px rgba(255,153,0,.45); }
+.busca-lupa { margin-left: 18px; color: #6b7280; flex-shrink: 0; }
+.busca-input { height: 100%; font-size: 15px; }
+.busca-submit { width: auto; height: 38px; margin-right: 4px; padding: 0 22px; border-radius: 999px; font: 700 14px/1 "Figtree", Arial, sans-serif; background: #ff9900; }
+.busca-submit:hover { background: #ffad33; }
+.nav-links { flex-shrink: 0; gap: 6px; }
+.nav-link { border: 0; border-radius: 999px; padding: 7px 14px; font-size: 14px; }
+.nav-link:hover { background: rgba(255,255,255,.1); }
+.nav-link.ativo { background: rgba(255,255,255,.16); }
+.pilula-demo { border: 1px solid rgba(255,255,255,.25); color: #c7ced6; border-radius: 999px; padding: 4px 11px; font-size: 12px; margin-left: 6px; white-space: nowrap; }
+#indicador-busca { display: block; position: absolute; left: 0; bottom: -3px; height: 3px; width: 100%; margin: 0; overflow: hidden; opacity: 0; }
+#indicador-busca::after { content: ""; position: absolute; width: 35%; height: 100%; background: #ff9900; animation: correr 1s linear infinite; }
+#indicador-busca.htmx-request { opacity: 1; }
+@keyframes correr { from { left: -35%; } to { left: 100%; } }
+#resultados-busca.htmx-request { opacity: .5; }
+
+.conteudo-principal { max-width: 1360px; padding: 24px 28px 48px; }
+
+/* destaque da página inicial */
+.destaque-loja { display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; align-items: center; background: radial-gradient(120% 140% at 85% 20%, #33475e 0%, #19222e 60%); color: #fff; border-radius: 20px; padding: 40px 44px; margin-bottom: 36px; overflow: hidden; }
+.destaque-texto h1 { margin: 0 0 12px; font-size: 40px; line-height: 1.1; font-weight: 800; letter-spacing: -.025em; text-wrap: balance; }
+.destaque-texto p { margin: 0 0 14px; color: #c3cedb; font-size: 16px; }
+.destaque-loja .chip-consulta { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.2); color: #fff; }
+.destaque-loja .chip-consulta:hover { background: #fff; color: #0f1111; }
+.atalhos-consulta { gap: 10px; }
+.chip-consulta { border-radius: 999px; padding: 8px 15px; font-size: 14px; transition: background-color .15s, color .15s; }
+.leque { position: relative; height: 250px; }
+.leque img { position: absolute; left: 50%; top: 20px; height: 200px; width: 150px; object-fit: contain; background: #fff; border-radius: 10px; padding: 6px; box-shadow: 0 18px 36px rgba(0,0,0,.4); transform-origin: 50% 120%; transform: translateX(calc(-50% + var(--i) * 78px)) translateY(calc(var(--i) * var(--i) * 7px)) rotate(calc(var(--i) * 7deg)); z-index: calc(10 - var(--i)); transition: translate .2s; }
+.leque img:hover { translate: 0 -12px; }
+
+.titulo-prateleira { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.titulo-prateleira .titulo-secao { font-size: 26px; font-weight: 800; letter-spacing: -.015em; }
+.segmentado { display: inline-flex; background: #fff; border-radius: 999px; padding: 4px; box-shadow: var(--sombra); }
+.segmentado a { padding: 6px 15px; border-radius: 999px; color: #0f1111; font-size: 13px; font-weight: 600; text-decoration: none; }
+.segmentado a.ativo { background: #131921; color: #fff; }
+
+/* resumo e abas da busca */
+.resumo-busca { background: none; border: 0; padding: 0; align-items: flex-end; }
+.resumo-busca h1 { margin: 0 0 4px; font-size: 26px; line-height: 1.2; font-weight: 800; letter-spacing: -.015em; }
+.resumo-busca p { margin: 0; color: #565959; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.btn-limpar { margin: 0; padding: 3px 12px; background: #fff; border-color: #d5d9d9; }
+.btn-limpar:hover { background: #f3f4f4; }
+.resumo-busca-tempo { display: inline-flex; align-items: center; gap: 6px; background: #e3f4e3; color: #0a6b0a; border-radius: 999px; padding: 8px 16px; font-size: 14px; }
+.abas-metodo { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 18px; }
+.abas-metodo a { --cor: #565959; display: inline-flex; align-items: center; gap: 8px; background: #fff; color: #0f1111; border: 2px solid transparent; border-radius: 999px; padding: 7px 16px; font-weight: 600; text-decoration: none; box-shadow: var(--sombra); }
+.abas-metodo a::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--cor); }
+.abas-metodo a:hover { border-color: var(--cor); }
+.abas-metodo a[aria-current] { border-color: var(--cor); font-weight: 800; }
+.metodo-bm25 { --cor: #d95926 !important; } .metodo-tfidf { --cor: #3987e5 !important; } .metodo-popularidade { --cor: #c98500 !important; } .metodo-neural { --cor: #199e70 !important; } .metodo-hibrido { --cor: #9085e9 !important; }
+
+/* cards */
+.grade-jogos { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+.card-jogo { position: relative; padding: 0; gap: 0; border: 0; border-radius: 14px; overflow: hidden; box-shadow: var(--sombra); transition: transform .18s, box-shadow .18s; }
+.card-jogo:hover { transform: translateY(-4px); box-shadow: var(--sombra-alta); }
+.card-jogo:focus-within { outline: 3px solid #2162a1; outline-offset: 2px; }
+.card-img-caixa { position: relative; height: 250px; border: 0; background: #f6f7f7; padding: 18px; }
+.card-img { width: 100%; height: 100%; mix-blend-mode: multiply; transition: transform .25s; }
+.card-jogo:hover .card-img { transform: scale(1.06); }
+.card-posicao { position: absolute; top: 10px; left: 10px; z-index: 1; min-width: 30px; height: 30px; padding: 0 7px; display: grid; place-items: center; border: 0; border-radius: 999px; background: #131921; color: #fff; font-weight: 800; font-size: 13px; }
+.podio-1 { background: linear-gradient(145deg, #ffe27a, #f0b100); color: #3d2c00; }
+.podio-2 { background: linear-gradient(145deg, #f1f4f7, #b9c2cc); color: #232b33; }
+.podio-3 { background: linear-gradient(145deg, #f2c29b, #c47a45); color: #3a1c05; }
+.card-img-caixa .selo-suspeito { position: absolute; top: 14px; right: 10px; z-index: 1; border-radius: 999px; }
+.card-ver { position: absolute; left: 50%; bottom: 12px; translate: -50% 8px; opacity: 0; background: #ffd814; color: #0f1111; border-radius: 999px; padding: 7px 18px; font-weight: 700; font-size: 13px; white-space: nowrap; transition: opacity .18s, translate .18s; box-shadow: 0 4px 12px rgba(0,0,0,.18); z-index: 3; text-decoration: none; }
+.card-jogo:hover .card-ver, .card-jogo:focus-within .card-ver { opacity: 1; translate: -50% 0; }
+.card-corpo { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 14px 16px 16px; flex: 1; }
+.plataforma { font-size: 11px; font-weight: 800; border-radius: 5px; padding: 1px 7px; background: #eceff1; color: #37474f; }
+.plataforma-ps { background: #e3ecfb; color: #0b4aa2; }
+.plataforma-xbox { background: #e1f2e1; color: #0e6b0e; }
+.plataforma-nintendo { background: #fde5e7; color: #b3101f; }
+.card-titulo { font-size: 15px; line-height: 20px; -webkit-line-clamp: 2; min-height: 40px; }
+.card-titulo a:hover { text-decoration: none; }
+.card-titulo a::after { content: ""; position: absolute; inset: 0; z-index: 2; }
+.card-titulo a:focus-visible { outline: none; }
+.card-nota { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.estrelas { font-size: 15px; letter-spacing: 1px; line-height: 1; background: linear-gradient(90deg, #f59000 var(--nota), #d9dddd var(--nota)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.card-termos { display: flex; gap: 5px; flex-wrap: wrap; }
+.card-termos span { background: #fff2c4; color: #5c4300; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 600; }
+.card-rodape { width: 100%; border: 0; padding-top: 4px; align-items: center; min-height: 30px; }
+.card-preco { font-size: 22px; font-weight: 800; letter-spacing: -.01em; }
+.card-preco small { font-size: 12px; font-weight: 700; vertical-align: 5px; }
+.relevancia { width: 56px; height: 6px; border-radius: 999px; background: #e8ebeb; overflow: hidden; flex-shrink: 0; }
+.relevancia i { display: block; height: 100%; border-radius: 999px; background: #ff9900; }
+.grade-entrada .card-jogo { animation: entrar .35s backwards; animation-delay: calc(var(--ordem) * 35ms); }
+@keyframes entrar { from { opacity: 0; translate: 0 14px; } }
+
+/* detalhes */
+.jogo-ficha { position: relative; isolation: isolate; overflow: hidden; display: flex; gap: 40px; align-items: center; flex-wrap: wrap; border: 0; border-radius: 20px; background: #19222e; color: #fff; padding: 36px 44px; }
+.jogo-fundo { position: absolute; inset: -60px; width: calc(100% + 120px); height: calc(100% + 120px); object-fit: cover; filter: blur(50px) brightness(.45) saturate(1.4); z-index: -1; }
+.jogo-imagem { width: auto; background: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 22px 44px rgba(0,0,0,.45); }
+.jogo-img { display: block; width: auto; height: 300px; max-width: 300px; object-fit: contain; }
+.jogo-imagem .card-img-fallback { width: 220px; height: 280px; }
+.jogo-dados { flex: 1; min-width: 280px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.jogo-dados .jogo-titulo { margin: 0; font-size: 36px; line-height: 1.12; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
+.jogo-dados .card-nota { font-size: 16px; }
+.jogo-dados .estrelas { font-size: 22px; background-image: linear-gradient(90deg, #ffa514 var(--nota), rgba(255,255,255,.3) var(--nota)); }
+.jogo-preco { font-size: 32px; font-weight: 800; }
+.jogo-rodape { margin: 0; color: #c3cedb; display: flex; gap: 14px; flex-wrap: wrap; align-items: baseline; }
+.jogo-rodape code { font-size: 12px; opacity: .7; }
+.jogo-dados .jogo-motivo { color: #f1d48a; margin-left: 8px; }
+.estado-vazio, .estado-erro { border-radius: 14px; border-color: transparent; box-shadow: var(--sombra); }
+.porque-consulta { margin: 32px 0 14px; }
+.porque-consulta h2 { font-size: 26px; font-weight: 800; letter-spacing: -.015em; }
+.consulta-exibida { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: #565959; font-size: 16px; overflow-wrap: anywhere; }
+.porque { --metodo: var(--cor, #565959); background: #fff; border-radius: 18px; box-shadow: var(--sombra); padding: 26px 30px; }
+.porque-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.porque-topo h2 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.porque-topo h2::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--metodo); }
+.porque-posicao { margin: 0; background: #131921; color: #fff; border-radius: 999px; padding: 5px 16px; font-size: 13px; display: flex; align-items: baseline; gap: 6px; }
+.porque-posicao strong { font-size: 20px; }
+.porque-posicao.fora { background: #eceff1; color: #37474f; }
+.porque-frase { margin: 18px 0 12px; font-size: 22px; font-weight: 600; line-height: 1.35; }
+.porque-frase b { font-weight: 800; border-bottom: 5px solid var(--cor); }
+.composicao { display: flex; gap: 2px; height: 28px; border-radius: 8px; overflow: hidden; }
+.composicao span { flex-basis: 0; min-width: 3px; background: var(--cor); transform-origin: left; animation: crescer .6s ease-out; }
+@keyframes crescer { from { transform: scaleX(0); } }
+.legenda { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 12px 0 0; padding: 0; font-size: 14px; }
+.legenda li { display: flex; align-items: center; gap: 7px; }
+.legenda li::before { content: ""; width: 12px; height: 12px; border-radius: 4px; background: var(--cor); }
+.porque .explicacao-subtitulo { margin: 26px 0 10px; font-size: 15px; }
+.texto-destacado { border: 0; border-radius: 12px; background: #f6f7f7; padding: 16px 18px; font-size: 15px; line-height: 1.75; max-height: 340px; overflow: auto; }
+.porque mark.destaque { background: color-mix(in srgb, var(--cor, #ff9900) 28%, #fff); box-shadow: inset 0 -3px 0 var(--cor, #ff9900); border-radius: 4px; padding: 1px 2px; color: #0f1111; }
+.calculos { margin-top: 18px; border-top: 1px solid #eceeee; padding-top: 14px; }
+summary { cursor: pointer; font-weight: 700; }
+.calculos summary { color: #2162a1; }
+.calculos-score strong { font-size: 20px; margin-left: 6px; }
+.tabela-rolagem { overflow-x: auto; }
+.comparar { margin-top: 16px; }
+.comparar > summary { background: #fff; border-radius: 999px; box-shadow: var(--sombra); padding: 12px 22px; width: fit-content; }
+.comparar .porque { margin-top: 14px; }
+.comparar .aviso-escala { margin: 14px 4px 0; color: #565959; }
+.jogo-texto .explicacao-subtitulo { margin-top: 0; }
+.jogo-consulta-form { display: flex; gap: 10px; margin-top: 22px; }
+.jogo-consulta-input { flex: 1; min-width: 0; height: 44px; border: 1px solid #d5d9d9; border-radius: 999px; padding: 0 18px; font-size: 14px; background: #fff; }
+.jogo-consulta-form .btn-acao-primaria { padding: 0 24px; cursor: pointer; }
+
+.rodape-info p { margin: 4px 0; }
+.rodape-topo-link { text-decoration: none; }
+
+@media (max-width: 1000px) { .cabecalho-principal { flex-wrap: wrap; position: static; } .barra-busca-form { order: 3; flex-basis: 100%; } .destaque-loja { grid-template-columns: 1fr; padding: 28px 22px; } .leque { display: none; } .destaque-texto h1 { font-size: 30px; } }
+@media (max-width: 520px) { .grade-jogos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .card-img-caixa { height: 170px; } .conteudo-principal { padding: 16px; } }
+@media (hover: none) { .card-ver { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ajustes após a primeira captura */
+button, input { font-family: "Figtree", Arial, sans-serif; }
+.jogo-dados .card-nota { color: #fff; }
+.porque-consulta .consulta-exibida { border: 0; background: none; padding: 0; margin: 6px 0 0; }
+.porque mark.destaque { padding: 1px 0; border-radius: 2px; }
