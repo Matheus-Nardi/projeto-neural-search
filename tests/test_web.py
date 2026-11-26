@@ -291,3 +291,67 @@ def test_incluir_rotas_automaticas_carrega_extra_e_tolera_erro(
         resp_home = client.get("/")
         assert resp_home.status_code == 200
         assert 'href="/metricas"' in resp_home.text
+
+
+def test_selo_categoria_suspeita_na_loja_e_busca_sem_remover_itens(tmp_path: Path) -> None:
+    pasta = _criar_mini_artefatos_reais(tmp_path)
+    df_susp = pd.DataFrame(
+        [
+            {
+                "parent_asin": "B0REAL0001",
+                "motivo": "main_category=Books",
+                "origem": "regra",
+            }
+        ]
+    )
+    df_susp.to_parquet(pasta / "itens_suspeitos.parquet", index=False)
+
+    reg = RegistroBuscadores()
+    reg.registrar(_BuscadorSimulado("bm25", ["B0REAL0001", "B0REAL0002"]))
+    app = criar_app(
+        dir_artefatos=pasta,
+        registro=reg,
+        carregar_modulos_busca=False,
+    )
+
+    with TestClient(app) as client:
+        resp_home = client.get("/")
+        resp_busca = client.get("/buscar?q=adventure&metodo=bm25")
+
+    assert resp_home.status_code == 200
+    assert "The Legend of Test: Breath of Code" in resp_home.text
+    assert resp_home.text.count("categoria suspeita") == 1
+    assert "main_category=Books" in resp_home.text
+
+    assert resp_busca.status_code == 200
+    # Nenhum item é removido: ambos aparecem na busca, mas só B0REAL0001 recebe o selo
+    assert "The Legend of Test: Breath of Code" in resp_busca.text
+    assert "Tactical Grid Championship" in resp_busca.text
+    assert resp_busca.text.count("categoria suspeita") == 1
+
+
+def test_loja_funciona_normalmente_sem_arquivo_de_suspeitos(tmp_path: Path) -> None:
+    pasta = _criar_mini_artefatos_reais(tmp_path)
+    assert not (pasta / "itens_suspeitos.parquet").exists()
+
+    reg = RegistroBuscadores()
+    reg.registrar(_BuscadorSimulado("bm25", ["B0REAL0001", "B0REAL0002"]))
+    app = criar_app(
+        dir_artefatos=pasta,
+        registro=reg,
+        carregar_modulos_busca=False,
+    )
+
+    with TestClient(app) as client:
+        resp_home = client.get("/")
+        resp_busca = client.get("/buscar?q=adventure&metodo=bm25")
+
+    assert resp_home.status_code == 200
+    assert "The Legend of Test: Breath of Code" in resp_home.text
+    assert "categoria suspeita" not in resp_home.text
+
+    assert resp_busca.status_code == 200
+    assert "Tactical Grid Championship" in resp_busca.text
+    assert "categoria suspeita" not in resp_busca.text
+    # A web só lê: não cria arquivo de suspeitos em disco
+    assert not (pasta / "itens_suspeitos.parquet").exists()
