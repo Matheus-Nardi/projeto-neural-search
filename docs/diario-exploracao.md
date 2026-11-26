@@ -189,3 +189,8 @@ Fonte dos números: `scripts/consultas_comentarios_professora.py` e `scripts/con
 - Vi, comparando os arquivos antes e depois, que só mudaram `titulo` (79 itens), `texto` do catálogo (5.009) e das consultas (4.620 na validação, 3.680 no teste). Parte das mudanças é só normalização de espaços. IDs, contagens, segmentos e popularidade ficaram iguais. Sobrou 1 texto do catálogo com marca.
 - Vi que **40 consultas de validação e 42 de teste** ficaram com menos de 100 caracteres depois da limpeza.
   → **Decidimos** mantê-las, pois o filtro vale sobre o texto original. Descrever assim na seção 2. *(seção 2)*
+
+## 2026-11-26 — Itens que não são jogos no catálogo
+
+- Vi, entre os 24 jogos mais populares no treino, um livro (`Wonder`, `main_category` Books), outro com título de livro (American Sniper, Buy a Kindle), um chocolate (Ferrero Rocher, Grocery) e um cartão de assinatura do Xbox LIVE. Todos já vêm com `categories[-1] = Games` nos metadados brutos. No catálogo, 8.034 de 46.533 itens têm `main_category` diferente de `Video Games` ou nula, e entre eles há jogos de verdade (The Sims 3, Call of Duty 4, Wii Sports).
+  → **Precisamos decidir** se mantemos o catálogo e declaramos o ruído ou se filtramos. Um filtro por `main_category` removeria jogos reais e 2.517 das 12.085 consultas de teste. *(seções 2, 5, 7)*
