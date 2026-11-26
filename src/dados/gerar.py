@@ -29,7 +29,12 @@ import pandas as pd
 
 from src import config
 from src.contratos import validar_parquet
-from src.dados.texto import consulta_cita_titulo, limpar_titulo, normalizar_texto
+from src.dados.texto import (
+    consulta_cita_titulo,
+    limpar_html,
+    limpar_titulo,
+    normalizar_texto,
+)
 
 
 @dataclass(frozen=True)
@@ -55,11 +60,13 @@ class RelatorioGeracao:
     consultas_val: int
     consultas_val_item_novo: int
     consultas_val_cita_titulo: int
+    consultas_val_menor_100_pos_html: int
     consultas_test_antes_dedup_ate_corte: int
     consultas_test_completo_depois_dedup: int
     consultas_test: int
     consultas_test_item_novo: int
     consultas_test_cita_titulo: int
+    consultas_test_menor_100_pos_html: int
     reviews_test_completo_cita_titulo: int
     pct_reviews_test_completo_cita_titulo: float
     jogos_popularidade: int
@@ -112,11 +119,13 @@ class RelatorioGeracao:
             f"Consultas validação:                      {self.consultas_val:,}",
             f"  - item_novo:                            {self.consultas_val_item_novo:,} ({pct_val_novo:.2f}%)",
             f"  - cita_titulo:                          {self.consultas_val_cita_titulo:,} ({pct_val_tit:.2f}%)",
+            f"  - < 100 chars após limpar HTML:         {self.consultas_val_menor_100_pos_html:,}",
             f"Consultas teste (antes dedup, até corte): {self.consultas_test_antes_dedup_ate_corte:,}",
             f"Consultas teste (pós-dedup, completo):    {self.consultas_test_completo_depois_dedup:,}",
             f"Consultas teste (pós-dedup, até corte):   {self.consultas_test:,}",
             f"  - item_novo:                            {self.consultas_test_item_novo:,} ({pct_test_novo:.2f}%)",
             f"  - cita_titulo:                          {self.consultas_test_cita_titulo:,} ({pct_test_tit:.2f}%)",
+            f"  - < 100 chars após limpar HTML:         {self.consultas_test_menor_100_pos_html:,}",
             (
                 "Reviews de teste completo que citam título: "
                 f"{self.reviews_test_completo_cita_titulo:,} / {self.reviews_jogos_test_completo:,} "
@@ -209,12 +218,12 @@ def _converter_preco(valor: Any) -> tuple[float | None, bool]:
 
 
 def _montar_texto_catalogo(titulo: str, features: Any, description: Any) -> str:
-    """Concatena título, features e descrição, nessa ordem.
+    """Concatena título, features e descrição (já limpos de HTML), nessa ordem.
 
     Quando features e descrição estão ausentes/vazios, devolve apenas o título.
     """
     partes: list[str] = []
-    titulo_limpo = titulo.strip()
+    titulo_limpo = limpar_html(titulo)
     if titulo_limpo:
         partes.append(titulo_limpo)
 
@@ -222,14 +231,14 @@ def _montar_texto_catalogo(titulo: str, features: Any, description: Any) -> str:
         if lista is None:
             continue
         if isinstance(lista, str):
-            item = lista.strip()
+            item = limpar_html(lista)
             if item:
                 partes.append(item)
             continue
         if isinstance(lista, (list, tuple, np.ndarray)):
             for elem in lista:
                 if isinstance(elem, str):
-                    item = elem.strip()
+                    item = limpar_html(elem)
                     if item:
                         partes.append(item)
 
@@ -260,15 +269,22 @@ def _construir_consultas_split(
     split: str,
     titulos_limpos: dict[str, str],
 ) -> pd.DataFrame:
-    """Formata o DataFrame de consultas de um split (``val`` ou ``test``)."""
+    """Formata o DataFrame de consultas de um split (``val`` ou ``test``).
+
+    A limpeza de HTML é aplicada aqui, DEPOIS da deduplicação, do filtro de
+    100 caracteres e da ordenação determinística (que usam o texto original),
+    preservando ``query_id`` e ordem das consultas. ``cita_titulo`` é calculado
+    sobre o texto já limpo.
+    """
     n = len(df_bruto)
     largura = max(5, len(str(max(n - 1, 0))))
     query_ids = [f"{split}_{i:0{largura}d}" for i in range(n)]
+    textos_limpos = [limpar_html(t) for t in df_bruto["texto"].tolist()]
 
     df_out = pd.DataFrame(
         {
             "query_id": pd.Series(query_ids, dtype="string"),
-            "texto": df_bruto["texto"].astype("string"),
+            "texto": pd.Series(textos_limpos, dtype="string"),
             "parent_asin": df_bruto["parent_asin"].astype("string"),
             "nota": df_bruto["nota"].astype("int64"),
             "timestamp": df_bruto["timestamp"].astype("int64"),
@@ -559,7 +575,7 @@ def gerar_arquivos_base(
             jogos_preco_nao_numerico = 0
 
             for row in df_meta.itertuples(index=False):
-                titulo = (row.title or "").strip() if isinstance(row.title, str) else ""
+                titulo = limpar_html(row.title) if isinstance(row.title, str) else ""
                 if not titulo:
                     jogos_sem_titulo += 1
                 texto = _montar_texto_catalogo(titulo, row.features, row.description)
@@ -666,7 +682,7 @@ def gerar_arquivos_base(
             df_consultas_test = _construir_consultas_split(df_test_bruto, "test", titulos_limpos)
 
             # 9. Medição auxiliar para comparação com o diário: % de reviews do teste completo
-            # (pós-deduplicação, todas as notas e tamanhos) que citam o título do jogo.
+            # (pós-deduplicação, todas as notas e tamanhos, texto limpo de HTML) que citam o título.
             df_test_completo = con.execute(
                 """
                 SELECT parent_asin, texto
@@ -675,6 +691,9 @@ def gerar_arquivos_base(
                 """,
                 [config.TS_FIM_VAL],
             ).df()
+            df_test_completo["texto"] = [
+                limpar_html(t) for t in df_test_completo["texto"].tolist()
+            ]
             reviews_test_completo_cita_titulo = int(
                 _marcar_cita_titulo(df_test_completo, titulos_limpos).sum()
             )
@@ -724,11 +743,17 @@ def gerar_arquivos_base(
         consultas_val=len(df_consultas_val),
         consultas_val_item_novo=int(df_consultas_val["item_novo"].sum()),
         consultas_val_cita_titulo=int(df_consultas_val["cita_titulo"].sum()),
+        consultas_val_menor_100_pos_html=int(
+            (df_consultas_val["texto"].str.len() < config.TAMANHO_MIN_CONSULTA).sum()
+        ),
         consultas_test_antes_dedup_ate_corte=consultas_test_antes_dedup_ate_corte,
         consultas_test_completo_depois_dedup=consultas_test_completo_depois_dedup,
         consultas_test=len(df_consultas_test),
         consultas_test_item_novo=int(df_consultas_test["item_novo"].sum()),
         consultas_test_cita_titulo=int(df_consultas_test["cita_titulo"].sum()),
+        consultas_test_menor_100_pos_html=int(
+            (df_consultas_test["texto"].str.len() < config.TAMANHO_MIN_CONSULTA).sum()
+        ),
         reviews_test_completo_cita_titulo=reviews_test_completo_cita_titulo,
         pct_reviews_test_completo_cita_titulo=round(pct_reviews_test_completo_cita_titulo, 2),
         jogos_popularidade=len(df_popularidade),
