@@ -23,7 +23,7 @@ Status: ⬜ a fazer · 🟦 em andamento · ✅ integrada · ⛔ bloqueada. Só 
 |---|---|---|---|---|---|---|
 | T00 | Fundação: config, contratos, fixtures | — | 0 | 26/11 | agente (sozinho) | ✅ |
 | T01 | Arquivos base | T00 | 1 | 27/11 | agente | ✅ |
-| T02 | Popularidade, TF-IDF e BM25 | T00 (rodar: T01) | 1 | 27/11 | agente | 🟦 |
+| T02 | Popularidade, TF-IDF e BM25 | T00 (rodar: T01) | 1 | 27/11 | agente | ✅ |
 | T03 | Métricas | T00 | 1 | 28/11 | agente | ✅ |
 | T04 | Web: loja e busca | T00 | 1 | 27/11 | agente | ✅ |
 | T05 | Benchmark exata x ANN | T00 | 1 | 28/11 | agente | ⬜ |
@@ -35,6 +35,7 @@ Status: ⬜ a fazer · 🟦 em andamento · ✅ integrada · ⛔ bloqueada. Só 
 | T10 | Web: controle de ANN | T04, T05 (final: T06) | 3 | 30/11 | agente | ⬜ |
 | T11 | Rodada oficial de resultados | T03, T07, T09, T06 | 3 | 30/11 | agente (sozinho) | ⬜ |
 | T12 | Docker: web e Qdrant | T04 (neural: T06) | 3 | 30/11 | agente | ⬜ |
+| T13 | Marcar itens suspeitos no catálogo | T02, T04 | 2 | 29/11 | agente | 🟦 |
 | D01 | Seções 1 e 7 | — | 1 | 29/11 | agente + Matheus | ⬜ |
 | D02 | Fluxogramas | T00 | 2 | 01/12 | agente | ⬜ |
 | D03 | Seções 2 a 6 e 8 | T11, T05 | 4 | 02/12 | agente + dupla | ⬜ |
@@ -166,6 +167,12 @@ Gerar embeddings a partir de `catalogo.parquet` e das consultas; entregar `vetor
 **Escreve:** `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `docs/docker.md`.
 **Fazer:** serviços `web` (FastAPI) e `qdrant` (versão fixada, volume persistente). `raw/` e `artefatos/` entram por volume, nunca na imagem; caminhos definidos pelas variáveis de ambiente do `config.py`. Usar PyTorch só para CPU, para a imagem não ficar enorme. Geração de embeddings em GPU fica fora do Docker. Sem Qdrant ou sem modelo, o site continua funcionando com os outros motores.
 **Pronto quando:** em um clone limpo, com `artefatos/` presente, `docker compose up` sobe o site; tamanho da imagem informado.
+
+## T13 — Itens suspeitos
+
+**Escreve:** `src/dados/suspeitos.py`, `src/dados/suspeitos_manuais.csv`, `tests/test_suspeitos.py`, `src/web/` (só o necessário para o selo, e `tests/test_web.py`), `docs/notas/T13.md`.
+**Fazer:** gerar `artefatos/itens_suspeitos.parquet` (`parent_asin`, `motivo`, `origem` = `regra` ou `manual`) sem alterar catálogo, consultas ou resultados. Regra sobre `main_category` claramente de outro tipo; lista manual conferida entre os populares; selo "categoria suspeita" nos cards da loja; contar suspeitos no top 10 e top 100 de cada método na validação.
+**Pronto quando:** testes passam; a precisão da regra foi conferida em amostra registrada; loja funciona sem o arquivo.
 
 ## D01 — Seções 1 e 7
 

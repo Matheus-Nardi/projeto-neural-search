@@ -11,7 +11,7 @@ As decisões sobre dados (catálogo, consultas, relevância, divisão temporal) 
 
 - Exploração e decisões sobre os dados: praticamente fechadas.
 - Esqueleto criado (`src/`, `artefatos/`, `.gitignore`, `README.md`) e Git no branch `main` com o commit inicial. Remoto privado desde 26/11: `Matheus-Nardi/projeto-neural-search` (Italo convidado). Os arquivos gerados em parquet ficam em `artefatos/`.
-- Fundação, arquivos base, métricas e loja prontos (T00, T01, T03, T04); motores de busca em andamento (T02).
+- Fundação, arquivos base, métricas e loja prontos (T00, T01, T03, T04); motores léxicos e popularidade prontos (T02).
 - O Italo tem trabalho de motor neural na máquina dele (a seção 5 do Documento de Escopo cita TF-IDF, BM25, BGE-M3, Qdrant e testes com parte dos dados). **Ainda não recebido nem conferido.**
 - A mensagem de alinhamento para o Italo foi redigida; a resposta dele está pendente.
 
@@ -92,7 +92,7 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 
 - **Feito (26/11):** T00, T01 e T03 integradas no `main`; arquivos base em `artefatos/`.
 - **Decidido:** limpar o HTML dos textos (feito); Recall@100 e NDCG@10 como métricas principais, por enquanto.
-- **Em andamento:** T02 (popularidade, TF-IDF e BM25). Arquivos base enviados ao Italo em 26/11.
+- **Feito:** T02 integrada (baselines na validação). **Em andamento:** T13 (itens suspeitos). **Decidir:** ampliar a grade do BM25.
 
 ## Pendências
 

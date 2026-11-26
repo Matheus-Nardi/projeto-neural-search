@@ -194,3 +194,15 @@ Fonte dos números: `scripts/consultas_comentarios_professora.py` e `scripts/con
 
 - Vi, entre os 24 jogos mais populares no treino, um livro (`Wonder`, `main_category` Books), outro com título de livro (American Sniper, Buy a Kindle), um chocolate (Ferrero Rocher, Grocery) e um cartão de assinatura do Xbox LIVE. Todos já vêm com `categories[-1] = Games` nos metadados brutos. No catálogo, 8.034 de 46.533 itens têm `main_category` diferente de `Video Games` ou nula, e entre eles há jogos de verdade (The Sims 3, Call of Duty 4, Wii Sports).
   → **Precisamos decidir** se mantemos o catálogo e declaramos o ruído ou se filtramos. Um filtro por `main_category` removeria jogos reais e 2.517 das 12.085 consultas de teste. *(seções 2, 5, 7)*
+
+## 2026-11-26 — Baselines na validação (T02), 14.595 consultas
+
+- Conferido na integração (resultados idênticos ao regerar). Recall@100 e NDCG@10: popularidade **0,0597 / 0,0053**; TF-IDF **0,3444 / 0,0903**; BM25 **0,2631 / 0,0930**. Teste não avaliado.
+- Vi que o TF-IDF supera o BM25 em Recall@100 (intervalos sem sobreposição). No NDCG@10, a diferença pareada BM25 − TF-IDF é 0,0027, IC 95% [−0,0004; 0,0060].
+  → Pelo NDCG@10 **não dá para dizer** qual dos dois ordena melhor. *(seções 5, 6)*
+- Vi que citar o título eleva o Recall@100 do TF-IDF de 0,3283 para 0,8421 (456 consultas com título).
+  → **Precisamos** medir o modo "sem cola" (T09). *(seção 7)*
+- Vi que a popularidade vale 0 em item novo, e que nos métodos léxicos o item novo tem Recall@100 maior que o conhecido. A nota da T02 associa isso a descrições maiores e mais citações do título; é associação, não causa demonstrada. *(seções 5, 6)*
+- Vi que a melhor combinação do BM25 está na **borda da grade** (maior `k1` = 1,5 e maior `b` = 0,75).
+  → **Precisamos decidir** se ampliamos a grade na validação, antes de olhar o teste, para não subestimar o BM25. *(seções 3, 7)*
+- Marcação de itens suspeitos: **decidimos** (Matheus, 26/11) sinalizar sem remover e declarar a limitação. *(seção 7)*
