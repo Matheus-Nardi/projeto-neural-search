@@ -17,6 +17,9 @@ METODOS_LEXICOS = ("tfidf", "bm25")
 TOP_POSICAO = 100
 # Limite do trecho da consulta que vai no link (o servidor aceita ~16 KB de requisição)
 LIMITE_QUERY_NO_LINK = 6000
+# Uma cor por termo (paleta validada para daltonismo); do 7º em diante, cinza
+CORES_TERMOS = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#4a3aa7", "#e87ba4")
+COR_OUTROS = "#9aa3a8"
 
 
 def parametros_query(consulta: str, metodo: str = "") -> str:
@@ -47,7 +50,39 @@ def link_jogo(parent_asin: str, consulta: str = "", metodo: str = "") -> str:
     return f"{base}?{parametros_query(consulta, metodo)}"
 
 
-def renderizar_destaque(texto: str, trechos: list[dict[str, Any]]) -> Markup:
+def atribuir_cores(termos: list[dict[str, Any]], cores: dict[str, str]) -> None:
+    """Dá uma cor a cada termo novo, na ordem recebida (maior contribuição primeiro).
+
+    ``cores`` é compartilhado entre os métodos para a mesma palavra manter a cor.
+    """
+    for t in termos:
+        termo = str(t["termo"])
+        if termo not in cores:
+            cores[termo] = CORES_TERMOS[len(cores)] if len(cores) < len(CORES_TERMOS) else COR_OUTROS
+
+
+def montar_fatias(termos: list[dict[str, Any]], cores: dict[str, str]) -> list[dict[str, Any]]:
+    """Fatias da barra de composição do score; os termos cinza viram uma só."""
+    fatias: list[dict[str, Any]] = []
+    resto: list[dict[str, Any]] = []
+    for t in termos:
+        cor = cores.get(str(t["termo"]), COR_OUTROS)
+        if cor == COR_OUTROS:
+            resto.append(t)
+        else:
+            fatias.append({"rotulo": t["termo"], "percentual": float(t["percentual"]), "cor": cor})
+    if resto:
+        rotulo = resto[0]["termo"] if len(resto) == 1 else f"outras {len(resto)}"
+        total = sum(float(t["percentual"]) for t in resto)
+        fatias.append({"rotulo": rotulo, "percentual": total, "cor": COR_OUTROS})
+    return fatias
+
+
+def renderizar_destaque(
+    texto: str,
+    trechos: list[dict[str, Any]],
+    cores: dict[str, str] | None = None,
+) -> Markup:
     """Devolve o texto escapado com ``<mark>`` nos trechos, sem HTML quebrado.
 
     ``trechos`` traz posições ``[inicio, fim)`` no texto original e a contribuição do
@@ -87,8 +122,11 @@ def renderizar_destaque(texto: str, trechos: list[dict[str, Any]]) -> Markup:
         classe = "destaque destaque-bigrama" if any(
             t.get("tipo") == "bigrama" for t in cobrindo
         ) else "destaque"
+        estilo = f"--int:{intensidade:.3f}"
+        if cores:
+            estilo += f";--cor:{cores.get(str(cobrindo[0]['termo']), COR_OUTROS)}"
         partes.append(
-            f'<mark class="{classe}" style="--int:{intensidade:.3f}" '
+            f'<mark class="{classe}" style="{estilo}" '
             f'title="{escape(titulo)}">{pedaco}</mark>'
         )
     return Markup("".join(partes))
@@ -117,6 +155,7 @@ def montar_bloco(
     consulta: str,
     parent_asin: str,
     texto: str,
+    cores: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Prepara o bloco de um motor léxico; nunca levanta (motor ausente vira aviso)."""
     bloco: dict[str, Any] = {
@@ -144,6 +183,8 @@ def montar_bloco(
         bloco["erro"] = f"Falha ao explicar: {exc}"
         return bloco
 
+    cores = {} if cores is None else cores
+    atribuir_cores(exp["termos"], cores)
     bloco.update(
         {
             "disponivel": True,
@@ -152,7 +193,9 @@ def montar_bloco(
             "termos": exp["termos"],
             "sem_contribuicao": exp["sem_contribuicao"],
             "parametros": _formatar_parametros(exp["parametros"]),
-            "texto_destacado": renderizar_destaque(texto, exp["trechos"]),
+            "fatias": montar_fatias(exp["termos"], cores),
+            "cores": cores,
+            "texto_destacado": renderizar_destaque(texto, exp["trechos"], cores),
             "n_trechos": len(exp["trechos"]),
         }
     )

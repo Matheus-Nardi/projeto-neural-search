@@ -53,9 +53,16 @@ def detalhes_jogo(
         return templates.TemplateResponse(request, "jogo.html", ctx, status_code=404)
 
     if consulta:
+        # O método usado na busca vem primeiro (e define as cores); sem ele, o BM25.
+        principal = origem if origem in METODOS_LEXICOS else "bm25"
+        ordem = [principal, *(m for m in METODOS_LEXICOS if m != principal)]
+        cores: dict[str, str] = {}
         ctx["blocos"] = [
-            montar_bloco(estado.motores.registro, nome, consulta, item["parent_asin"], item["texto"])
-            for nome in METODOS_LEXICOS
+            montar_bloco(
+                estado.motores.registro, nome, consulta, item["parent_asin"], item["texto"], cores
+            )
+            for nome in ordem
         ]
+        ctx["tem_neural"] = "neural" in estado.motores.registro
     return templates.TemplateResponse(request, "jogo.html", ctx)
 

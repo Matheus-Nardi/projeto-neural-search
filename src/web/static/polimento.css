@@ -106,14 +106,44 @@ html, body { font-family: "Figtree", Arial, sans-serif; background: #eef1f2; fon
 .jogo-dados .card-nota { font-size: 16px; }
 .jogo-dados .estrelas { font-size: 22px; background-image: linear-gradient(90deg, #ffa514 var(--nota), rgba(255,255,255,.3) var(--nota)); }
 .jogo-preco { font-size: 32px; font-weight: 800; }
-.jogo-dados .jogo-meta { margin: 0; color: #fff; }
-.jogo-dados .jogo-meta dt { color: #c3cedb; }
+.jogo-rodape { margin: 0; color: #c3cedb; display: flex; gap: 14px; flex-wrap: wrap; align-items: baseline; }
+.jogo-rodape code { font-size: 12px; opacity: .7; }
 .jogo-dados .jogo-motivo { color: #f1d48a; margin-left: 8px; }
-.jogo-consulta, .explicacao-bloco, .como-calcula, .jogo-texto, .estado-vazio, .estado-erro { border-radius: 14px; border-color: transparent; box-shadow: var(--sombra); }
-.explicacao-origem { border: 2px solid #ff9900; }
-.jogo-consulta-input { border-radius: 999px; padding-left: 16px; }
-.texto-destacado { border-radius: 10px; }
-.pct-barra, .pct-barra span { border-radius: 999px; }
+.estado-vazio, .estado-erro { border-radius: 14px; border-color: transparent; box-shadow: var(--sombra); }
+.porque-consulta { margin: 32px 0 14px; }
+.porque-consulta h2 { font-size: 26px; font-weight: 800; letter-spacing: -.015em; }
+.consulta-exibida { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: #565959; font-size: 16px; overflow-wrap: anywhere; }
+.porque { --metodo: var(--cor, #565959); background: #fff; border-radius: 18px; box-shadow: var(--sombra); padding: 26px 30px; }
+.porque-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.porque-topo h2 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.porque-topo h2::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--metodo); }
+.porque-posicao { margin: 0; background: #131921; color: #fff; border-radius: 999px; padding: 5px 16px; font-size: 13px; display: flex; align-items: baseline; gap: 6px; }
+.porque-posicao strong { font-size: 20px; }
+.porque-posicao.fora { background: #eceff1; color: #37474f; }
+.porque-frase { margin: 18px 0 12px; font-size: 22px; font-weight: 600; line-height: 1.35; }
+.porque-frase b { font-weight: 800; border-bottom: 5px solid var(--cor); }
+.composicao { display: flex; gap: 2px; height: 28px; border-radius: 8px; overflow: hidden; }
+.composicao span { flex-basis: 0; min-width: 3px; background: var(--cor); transform-origin: left; animation: crescer .6s ease-out; }
+@keyframes crescer { from { transform: scaleX(0); } }
+.legenda { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 12px 0 0; padding: 0; font-size: 14px; }
+.legenda li { display: flex; align-items: center; gap: 7px; }
+.legenda li::before { content: ""; width: 12px; height: 12px; border-radius: 4px; background: var(--cor); }
+.porque .explicacao-subtitulo { margin: 26px 0 10px; font-size: 15px; }
+.texto-destacado { border: 0; border-radius: 12px; background: #f6f7f7; padding: 16px 18px; font-size: 15px; line-height: 1.75; max-height: 340px; overflow: auto; }
+.porque mark.destaque { background: color-mix(in srgb, var(--cor, #ff9900) 28%, #fff); box-shadow: inset 0 -3px 0 var(--cor, #ff9900); border-radius: 4px; padding: 1px 2px; color: #0f1111; }
+.calculos { margin-top: 18px; border-top: 1px solid #eceeee; padding-top: 14px; }
+summary { cursor: pointer; font-weight: 700; }
+.calculos summary { color: #2162a1; }
+.calculos-score strong { font-size: 20px; margin-left: 6px; }
+.tabela-rolagem { overflow-x: auto; }
+.comparar { margin-top: 16px; }
+.comparar > summary { background: #fff; border-radius: 999px; box-shadow: var(--sombra); padding: 12px 22px; width: fit-content; }
+.comparar .porque { margin-top: 14px; }
+.comparar .aviso-escala { margin: 14px 4px 0; color: #565959; }
+.jogo-texto .explicacao-subtitulo { margin-top: 0; }
+.jogo-consulta-form { display: flex; gap: 10px; margin-top: 22px; }
+.jogo-consulta-input { flex: 1; min-width: 0; height: 44px; border: 1px solid #d5d9d9; border-radius: 999px; padding: 0 18px; font-size: 14px; background: #fff; }
+.jogo-consulta-form .btn-acao-primaria { padding: 0 24px; cursor: pointer; }
 
 .rodape-info p { margin: 4px 0; }
 .rodape-topo-link { text-decoration: none; }
@@ -126,4 +156,5 @@ html, body { font-family: "Figtree", Arial, sans-serif; background: #eef1f2; fon
 /* ajustes após a primeira captura */
 button, input { font-family: "Figtree", Arial, sans-serif; }
 .jogo-dados .card-nota { color: #fff; }
-.jogo-consulta-atual { display: none; }
+.porque-consulta .consulta-exibida { border: 0; background: none; padding: 0; margin: 6px 0 0; }
+.porque mark.destaque { padding: 1px 0; border-radius: 2px; }
