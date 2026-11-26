@@ -10,7 +10,7 @@ As decisões sobre dados (catálogo, consultas, relevância, divisão temporal) 
 ## Situação em 26/11
 
 - Exploração e decisões sobre os dados: praticamente fechadas.
-- Esqueleto criado (`src/`, `artefatos/`, `.gitignore`, `README.md`) e Git no branch `main` com o commit inicial, **ainda sem remoto**. Os arquivos gerados em parquet ficam em `artefatos/`.
+- Esqueleto criado (`src/`, `artefatos/`, `.gitignore`, `README.md`) e Git no branch `main` com o commit inicial. Remoto privado desde 26/11: `Matheus-Nardi/projeto-neural-search` (Italo convidado). Os arquivos gerados em parquet ficam em `artefatos/`.
 - Fundação, arquivos base e métricas prontos (T00, T01, T03); nenhum motor de busca nem tela ainda.
 - O Italo tem trabalho de motor neural na máquina dele (a seção 5 do Documento de Escopo cita TF-IDF, BM25, BGE-M3, Qdrant e testes com parte dos dados). **Ainda não recebido nem conferido.**
 - A mensagem de alinhamento para o Italo foi redigida; a resposta dele está pendente.
