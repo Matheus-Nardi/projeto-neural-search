@@ -1,0 +1,26 @@
+Caso de uso de recomendação baseado em Neural Search e avaliá-lo em múltiplas camadas: embeddings, índice vetorial, geração de candidatos, ranking e qualidade da lista.
+
+Perguntas que nortearam a avaliação de recomendação:
+
+A busca neural recupera itens mais relevantes do que as alternativas simples?
+Quanto se perde ao usar busca aproximada (ANN) no lugar da busca exata, e quanto se ganha em velocidade?
+Os resultados são confiáveis, ou podem estar inflados por vazamento de dados, viés ou métrica mal escolhida?
+Entrega: Relatório + Código + Apresentação.
+
+Estrutura mínima do relatório
+
+1. Caso de uso e pergunta base aplicada.
+
+2. Dados, definição de relevância e divisão temporal.
+
+3. Baselines e modelo neural (geração de candidatos e ranking).
+
+4. Busca exata contra ANN: ANN Recall e latência.
+
+5. Resultados pela matriz de avaliação: recuperação, ranking e qualidade da lista.
+
+6. Benefícios: o que explica o ganho.
+
+7. Ameaças à validade e proposta de teste A/B.
+
+8. Conclusão: a resposta à pergunta base para este caso.

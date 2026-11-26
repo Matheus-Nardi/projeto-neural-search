@@ -1,0 +1,8 @@
+# Fase de exploração
+duckdb
+pandas
+matplotlib
+jupyterlab
+ipykernel
+ipywidgets    # barra de progresso do DuckDB no Jupyter
+scikit-learn  # classificação jogo/não jogo dos itens sem categoria

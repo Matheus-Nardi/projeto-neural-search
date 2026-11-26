@@ -1,0 +1,144 @@
+# Diário de exploração
+
+Formato: **vi X → decidimos / precisamos decidir Y** · *(seção do relatório)*
+Fonte dos números: `notebooks/01_exploracao_inicial.ipynb` (dados completos, sem amostragem).
+
+## 2026-11-12 — Primeira passada
+
+### Volume e esparsidade
+- Vi 4.624.615 reviews, 2.766.656 usuários e 137.249 itens (1998-11 → 2023-09). A média é de **1,67 review por usuário** e a densidade da matriz usuário×item é de 0,0012%.
+  → **Precisamos decidir** o enquadramento (decisão 1): com tão pouco histórico por usuário, recomendação por histórico fica fraca para a maioria. A busca (texto → item) usa todas as reviews. *(seções 1, 2)*
+- Vi que **72% dos usuários têm só 1 review** e só 4,3% têm 5 ou mais.
+  → Num enquadramento de recomendação, quase ¾ dos usuários não têm passado nenhum para prever o futuro. *(seção 2)*
+
+### Recorte (k-core)
+- Vi o k-core iterativo sobre pares usuário-item distintos: k=2 → 2,48 M interações / 732 mil usuários / 79 mil itens; **k=5 → 815 mil / 95 mil / 25,6 mil**; k=10 → 197 mil / 11,7 mil / 5,3 mil.
+  → **Precisamos decidir** se usamos k-core e qual k. Ele cria viés: fica só quem é ativo e o que é popular. Isso vai para ameaças à validade. *(seções 2, 7)*
+
+### Notas → relevância
+- Vi que **61% das notas são 5**, 13% são 4 e 12,7% são 1. A distribuição é em "J", com notas 2 e 3 raras. A proporção muda com o tipo de compra: nota 5 = 63,2% nas verificadas contra 48,4% nas não verificadas (nota 1 = 12,1% contra 16,8%). *(Correção: a primeira versão deste diário dizia "parecida".)*
+  → "Nota ≥ 4" cobre 74% das reviews. **Precisamos decidir** a definição de relevância (decisão 3). *(seção 2)*
+
+### Popularidade
+- Vi que **o top 1% dos itens concentra 40,7% das reviews**, o top 10% concentra 80% e a mediana é de 4 reviews por item (cauda longa forte).
+  → O baseline de popularidade deve ser forte nas métricas de acerto. Métricas de cobertura e novidade serão essenciais para mostrar o que o neural agrega. *(seções 3, 5)*
+
+### Tempo → divisão temporal
+- Vi que o volume cresce a partir de 2013, tem pico em 2020 (521 mil) e que 2023 está incompleto (até setembro). Antes de 2010, menos de 40% das compras são verificadas.
+- Vi que o split oficial por timestamp (conferido no site: `t1 = 1628643414042` = 2021-08-11, `t2 = 1658002729837` = 2022-07-16) dá 3,9 M reviews de treino, 349 mil de validação e 370 mil de teste.
+  → **Precisamos decidir** entre o split oficial e um corte próprio. A sugestão é o oficial, por ser reprodutível e compatível com o BLaIR. *(seção 2)*
+
+- Vi no gráfico mensal (UTC) que as reviews caem de 38,2 mil (mar/2023) para 24,3 mil (abr), 14,5 mil (mai), 9,7 mil (jun), 8,3 mil (jul) e 5,5 mil (ago). Set/2023 tem 358 (mês incompleto). Em 2022 o volume é estável, entre 26 e 45 mil por mês.
+  → Provavelmente é efeito do fim da coleta e não uma queda real. Os últimos meses do teste são esparsos. **Precisamos decidir** se cortamos o teste antes (ex.: até mar/2023) e registrar isso como ameaça à validade. *(seções 2, 7)*
+- Nota técnica: os timestamps estão em UTC. Agrupar por mês com `to_timestamp` usa o fuso local (-03) e desloca algumas horas entre meses. Usar `make_timestamp(t * 1000)` para agrupar em UTC.
+
+### Cold start (consulta complementar, split oficial)
+- Vi que **só 22% das reviews do teste são de usuários que existiam no treino** (17% entre jogos).
+  → Reforça o enquadramento de busca: recomendação por histórico não teria o que usar para ~78% dos casos. *(seções 1, 2)*
+- Vi que **48% dos itens avaliados no teste não existiam no treino**. Só 54% das reviews do teste são de itens conhecidos.
+  → Um modelo só comportamental não tem vetor para metade dos itens, mas um embedding de texto tem. **Precisamos** separar os resultados por item antigo/novo. É um benefício explicável do neural. *(seções 5, 6)*
+
+### Recorte só de jogos (consulta complementar)
+- Vi que com `categories[-1] = 'Games'` ficam 46,5 mil itens, 1,5 M reviews e 918 mil usuários. Só **16,4% dos itens estão sem descrição** (contra 37,7% no geral) e 9% têm só o título (contra 19,2%). Notas, concentração (top 1% = 37,6%) e esparsidade (75% dos usuários com 1 review) ficam parecidas com o catálogo inteiro.
+  → O recorte melhora muito a qualidade do texto sem distorcer o resto. Sugere filtrar só jogos (decisão 2). *(seções 1, 2)*
+
+### Medições para fechar as decisões (2026-11-12, noite)
+- Vi que **30,7% dos jogos avaliados no teste não existiam no treino** (8.898 itens no teste). No catálogo completo eram 48%.
+  → O cold start de itens também existe só entre jogos, mas é menor. *(seções 5, 6)*
+- Vi que, das 46.260 reviews de jogos no teste, 49,3% têm 100 caracteres ou mais (22.787), 69,8% têm 50 ou mais e 28,3% têm 200 ou mais. Entre as de 100 caracteres ou mais, 64,6% têm nota ≥ 4 e 26,8% têm nota ≤ 2.
+  → Com o filtro de 100 caracteres e nota ≥ 4, sobram cerca de 14,7 mil consultas de teste. *(seção 2)*
+- Vi que **só 1,9% das reviews de teste citam o título completo do jogo** (3,6% entre as de 100 caracteres ou mais). O título foi limpo: minúsculo, sem sufixo de plataforma e sem pontuação. É um **limite inferior**, porque menções parciais ("loved Fallout") não entram na conta.
+  → O risco de casamento trivial do título é menor do que o temido, mas existe. Reportar o resultado com e sem essas consultas. *(seção 7)*
+- Vi no código oficial do BLaIR (`blair/sample_pretraining_data.py`) que o pré-treino usa ~10% dos pares (review, metadados) de todas as categorias e **descarta reviews com timestamp ≥ 1628643414042 (t1)**.
+  → Com o split oficial, o BLaIR não viu nenhuma review da validação nem do teste. Ressalva: os metadados dos itens são um retrato de 2023. *(seções 2, 7)*
+- Vi no paper do BLaIR que o Amazon-C4 usou reviews **nota 5 com ≥ 100 caracteres**, reescritas pelo ChatGPT como consultas e sem o nome do produto. O item avaliado é o alvo.
+  → É uma referência metodológica direta para o nosso filtro de consultas. *(seções 2, 3)*
+
+### Risco identificado (a medir)
+- Vi reviews que citam o nome do jogo no texto.
+  → **Precisamos medir** quantas fazem isso. Se forem muitas, usar a review como consulta infla TF-IDF e neural (casamento trivial do título). *(seção 7)*
+
+### Tipo de item
+- Vi que o último nível da categoria "Games" tem 46,5 mil itens e 1,5 M reviews, **só ~33% das reviews**. O resto é headset, mouse, teclado, controle, console, case... Há 12,6 mil itens sem categoria e `main_category` inclui "Computers", "All Electronics" etc. Na amostra apareceu até um produto anticaspa.
+  → **Precisamos decidir** se filtramos só jogos (decisão 2). Se sim, o filtro por `categories[-1] = 'Games'` parece viável, mas é preciso decidir o que fazer com os itens sem categoria. *(seções 1, 2)*
+
+### Texto
+- Vi que 0% dos itens está sem título, **37,7% está sem descrição**, 28,8% sem features e **19,2% tem só o título**.
+  → **Precisamos decidir** o texto que representa o item (decisão 5). Title + features + description, com fallback para só o título? *(seção 3)*
+- Vi que nas reviews a mediana é de 129 caracteres e **25,9% têm menos de 50 caracteres** ("Great game!"). Muitas falam de entrega ou preço, não do produto.
+  → Se a review for a consulta, **precisamos decidir** um filtro por tamanho mínimo. *(seções 2, 3)*
+
+### Integridade
+- Vi que todas as reviews têm item nos metadados (0 órfãs), que há **57.967 pares usuário-item repetidos** e 167 mil `asin` para 137 mil `parent_asin` (variantes).
+  → Deduplicar os pares usuário-item antes do split. Isso evita que o mesmo par apareça em treino e teste (vazamento). Usar `parent_asin` como identificador do item. *(seções 2, 7)*
+
+## 2026-11-13 — Comentários da professora no Documento de Escopo
+
+A professora deixou 4 comentários no Google Doc "01 - Documento de Escopo". Cada item abaixo é um comentário.
+Fonte dos números: `scripts/consultas_comentarios_professora.py` e `scripts/consulta_mudanca_notas.py` (base completa).
+
+### Comentário 1 — "Contextualização do dataset?"
+- Vi que a seção "Definição do dataset" tem só o link.
+  → **Decidimos** contextualizar: Amazon Reviews 2023 (McAuley Lab, UCSD) tem 571,54 M reviews, 54,51 M usuários e 48,19 M itens em 33 categorias, de mai/1996 a set/2023 (números do site oficial). O recorte Video Games tem 4,6 M reviews, 2,8 M usuários e 137,2 mil itens. O dataset saiu com o paper do BLaIR (Hou et al., 2024, "Bridging Language and Items for Retrieval and Recommendation"). Serve à pergunta base porque tem catálogo grande, texto dos itens e das reviews, e timestamp para a divisão temporal. *(seções 1, 2)*
+
+### Comentário 2 — "12,7% de nota 1 é uma porcentagem considerável, o que avaliar disso?"
+- Vi que **68% das notas 1 são de acessórios e hardware**. A taxa de nota 1 é 11,2% nos jogos, 13,4% nos demais itens com categoria e chega a 19% em controles.
+  → O filtro "só jogos" já tira a maior parte das notas 1. É mais um argumento para a decisão de escopo. *(seção 2)*
+- Vi que nos jogos a nota 1 é **10,8% no treino, 17,2% na validação e 16,0% no teste**. A alta é geral: em validação + teste, itens que já existiam no treino têm 16,8% e itens novos têm 16,4%.
+  → A distribuição das notas muda entre os períodos. Registrar como ameaça à validade. Ajustar parâmetros na validação, que se parece com o teste, e não no treino. Uma divisão aleatória esconderia essa mudança. *(seções 2, 7)*
+- Vi que, nos 978 jogos com 10 ou mais reviews em cada período, a correlação de Spearman entre a nota média do treino e a de validação + teste é **0,55** (nota média 4,14 → 3,99).
+  → A nota média histórica prevê mal a nota futura. **Precisamos decidir** se ela entra no ranqueamento. Proposta: comparar o ranqueamento com e sem esse sinal na validação. *(seções 3, 6)*
+- Vi que menções a código digital e conta **não** explicam a alta: nota 1 com essas palavras vai de 2,2% para 2,8% das reviews, e o resto vai de 8,7% para 13,8%. *(Correção: uma leitura anterior sugeria que explicavam.)* A causa da alta não foi identificada.
+- Vi que no pool de consultas (jogos, teste, 100 caracteres ou mais) **20,0% das reviews são nota 1** (4.563 de 22.787).
+  → **Proposta, a confirmar:** manter consultas com nota ≥ 4 e rodar as de nota 1 como teste de sensibilidade. Se o modelo acerta igual com nota 1 e nota 5, ele casa descrição e não gosto. *(seções 2, 6, 7)*
+- Limite: os assuntos das reviews foram contados por palavras-chave. Servem de indício, não de medição exata.
+
+### Comentário 3 — "e por que não classificar [os 12,6 mil itens sem categoria]?"
+- Vi que os 12.637 itens sem categoria somam **138 mil reviews (3,0%)** e 8.297 reviews no teste. 57,1% deles têm só o título. Todos têm `main_category = 'Video Games'`.
+- Vi que o campo `details."Type of item"` não serve de rótulo: "Video Game" aparece em 25,5 mil jogos e em 19,3 mil não jogos.
+  → **Precisamos decidir** se classificamos esses itens como jogo ou não jogo. O impacto no catálogo é pequeno, então a proposta é classificar só se a acurácia medida nos itens com categoria for alta, e reportar o resultado com e sem eles. *(seções 2, 7)*
+- Vi no teste de viabilidade (`scripts/teste_classificacao_jogo.py`: 600 itens com categoria, 300 jogos e 300 não jogos, só o título) que o **GLiNER zero-shot acerta 63,5% (small) e 69,5% (medium)** e só reconhece 31% e 44% dos jogos. Um **k-NN (k=10) sobre embeddings MiniLM**, com 20 mil títulos rotulados, **acerta 94,2%**. Em CPU: 95 a 180 ms por item no GLiNER contra 7,7 ms no k-NN.
+  → O GLiNER, do jeito testado, **não é viável** para esta tarefa. Ele é um modelo de extração de entidades (NER) e não vê "Undertale - Playstation 4" como um jogo. O k-NN passa do limite de 90%. Limites do teste: uma única configuração do GLiNER (4 rótulos, limiar 0,1, sem fine-tuning), amostra de 600 e gabarito vindo da categoria da Amazon, que tem ruído. *(seções 2, 7)*
+- Risco: se o classificador for um k-NN com o mesmo modelo de embedding comparado na busca, os itens incluídos favorecem esse modelo. Preferir um classificador independente. *(seção 7)*
+- *(19/11, `scripts/consulta_impacto_semcat.py`)* Vi que os "3,0%" se referem ao dataset inteiro. **Em relação ao recorte de jogos**, os itens sem categoria têm 8.297 reviews no teste (contra 46.260 dos jogos), **3.135 consultas no pool** (≥ 100 caracteres, nota ≥ 4; contra 14.726) e 1.721 itens avaliados no teste (contra 8.898). Ou seja: se todos fossem jogos, aumentariam o pool de consultas em até **21%**. A fração de jogos entre eles ainda não foi medida, então isso é um teto.
+- Vi que esses itens se concentram em anos recentes: 2020–2022 têm 28,4% das reviews deles, contra 14,5% nos jogos. Por isso pesam mais no teste do que no treino. E 57,1% deles têm só o título (contra 9,0% nos jogos).
+  → Descartá-los não é neutro. O teste poderia perder justamente itens recentes e com pouco texto, que são os mais difíceis para os modelos de texto. **Precisamos** medir a fração de jogos entre eles (rodar o classificador nos 12,6 mil). *(seções 2, 7)*
+- *(19/11, `scripts/classificacao_semcat.py`)* Vi que **TF-IDF de n-gramas de caracteres + regressão logística** sobre o título acerta **95,2%** nos mesmos 600 itens (sensibilidade 95,3%, especificidade 95,0%), acima do k-NN com MiniLM (94,2%). Não usa nenhum modelo de embedding da comparação. Vários "erros" são ruído do gabarito: "DNF Duel - PlayStation 5" e "NHL 15 - PlayStation 4" estão sem a categoria Games, e "ROLI Lightpad Block" está com ela.
+  → **Decidimos** usar esse classificador para os itens sem categoria, porque resolve o risco de favorecer o MiniLM. Ameaça à validade: o próprio gabarito da Amazon tem ruído. *(seções 2, 7)*
+- Vi que a margem de erro (IC 95%) da acurácia com 600 itens é de ±1,7 p.p. A diferença para o k-NN (1 p.p.) **não é significativa**: os dois empatam, e o critério de escolha é a independência dos modelos comparados. Vi também que 56 dos 600 títulos de teste aparecem idênticos no treino (variantes do mesmo produto), mas sem eles a acurácia continua 95,2%. Esse vazamento não infla o resultado.
+- Vi que a validação usa um teste 50/50, mas entre os itens sem categoria só ~28% são jogos. Com essa proporção, a precisão esperada entre os previstos como jogo cai para **~88%**: dos 3.776, cerca de 460 devem ser não jogos, e uns 160 jogos ficam de fora. Também não se sabe se a acurácia se transfere, porque os itens sem categoria são diferentes (57% só com título, mais recentes). Uma amostra de 30 conferida a olho teve 1 ou 2 erros.
+  → Se quisermos um número confiável, rotular à mão ~100 itens sem categoria e medir a acurácia neles. Dado o impacto de ~3%, é opcional. *(seção 7)*
+- *(19/11, `scripts/comparacao_classificadores.py`)* Vi a comparação de algoritmos num **teste grande** (24.805 itens rotulados, proporção natural de 36,8% de jogos, IC ±0,3 p.p.), além do teste de 600: TF-IDF palavra + regressão logística **93,3%**, TF-IDF char + SVM linear 93,2%, TF-IDF char + regressão logística 92,8%, Naive Bayes 91,6–92,2%, árvore de decisão 90,8%, TF-IDF char + k-NN 90,9%. Chutar sempre "não jogo" dá 63,2%. No mesmo arranjo de k-NN (k=10, 20 mil vizinhos), MiniLM fez 94,2% e TF-IDF 92,2% no teste de 600.
+  → A acurácia real fica perto de **93%**, e não de 95%. O teste de 600 é pequeno demais para ordenar os modelos (o Naive Bayes vai de 1º no teste de 600 para 5º no grande). Os modelos lineares empatam na prática (diferença ≤ 0,5 p.p.). A regressão logística continua sendo uma boa escolha porque dá probabilidade, que é necessária para o limiar e para a correção da contagem. O embedding ajuda o k-NN, mas um modelo linear sobre TF-IDF com mais dados chega ao mesmo nível sem depender dos modelos comparados. *(seções 2, 7)*
+- Vi que os erros são **assimétricos**. No teste grande, com TF-IDF palavra + regressão logística e limiar 0,5: precisão 88,0%, recall 94,7%, **1.179 falsos positivos contra 482 falsos negativos**. Com a proporção de jogos dos itens sem categoria (~28%), a precisão esperada cai para ~83%. Subir o limiar troca um erro pelo outro: com 0,8, a precisão vai a 91,9% e o recall cai a 78,3%. A acurácia escondia esse desequilíbrio.
+- *(`scripts/inspecao_erros_classificador.py`)* Vi que **a maior parte dos falsos positivos são jogos de verdade** (Civilization, Borderlands 3, Asteroids, Rugby 18 PS4) com a categoria incompleta: o caminho para na plataforma ("Video Games > PC", "> PlayStation 4", "> Legacy Systems > ... > Nintendo DS") e não tem o nível "Games". Outros estão em categorias de jogo com outro nome ("Downloadable Content", "Value Games Under $20", "Game Genre of the Month"). Entre os falsos negativos há o erro inverso: consoles, bonecos e mochila com a folha "Games".
+  → O erro está no **gabarito**, não só no classificador. A precisão real é maior que a medida. *(seção 7)*
+- *(`scripts/consulta_categoria_incompleta.py`)* Vi que **5.709 itens têm categoria incompleta** (o caminho deles é pai de um caminho que termina em "Games"). Eles somam 225 mil reviews e **4.170 consultas no pool do teste (+28% sobre as 14.726 dos jogos)**. Nem todos são jogos: o caminho "PlayStation 4" também tem consoles.
+  → **O filtro `categories[-1] = 'Games'` deixa de fora jogos de verdade**, e em volume maior que o dos itens sem categoria (452 consultas). **Precisamos decidir** (decisão 2) redefinir o recorte em três grupos: claramente jogo (folha "Games"), claramente não jogo (folhas de acessório e hardware) e ambíguo (sem categoria, categoria incompleta, categorias de jogo com outro nome). O classificador seria treinado só com os grupos claros e aplicado ao ambíguo. *(seções 2, 7)*
+- *(19/11, revisão da decisão)* Vi que incluir os itens ambíguos exigiria definir à mão quais folhas são de acessório, treinar de novo e aceitar que entrem não jogos (falsos positivos). Tudo isso para ganhar consultas de que não precisamos: o pool atual já tem 14.726. Além disso, todos os métodos comparados (popularidade, TF-IDF, neural, Flat, ANN) usam o mesmo catálogo. Um catálogo menor, mas limpo, não favorece nenhum deles.
+  → **Decidimos (confirmado em 19/11)** manter o filtro `categories[-1] = 'Games'` e **excluir** os itens sem categoria e os de categoria incompleta. Isso **substitui** a decisão anterior de incluir os 3,8 mil itens classificados. A classificação fica como evidência para justificar a exclusão: medimos quantos jogos ficam de fora e quanto isso pesa. Na seção 7, o limite é o seguinte: o catálogo é "o que a Amazon categorizou como jogo" e deixa de fora cerca de 3,8 mil itens sem categoria e parte dos 5,7 mil de categoria incompleta (mais PC e consoles antigos). *(seções 2, 7)*
+- Vi que **29,9% dos itens sem categoria foram previstos como jogo** (3.776 de 12.636), ou 27,5% depois de corrigir pela taxa de erro. 722 itens ficam na faixa de dúvida (probabilidade entre 0,4 e 0,6). Esses jogos contribuem com só **452 consultas** para o pool do teste (213 itens), **+3,1%** sobre as 14.726 dos jogos com categoria. As outras 2.683 consultas dos itens sem categoria são de acessórios.
+  → O teto de +21% medido antes não se confirma: a maior parte dos itens sem categoria é acessório. Incluir os jogos classificados aumenta o catálogo em ~8% (46,5 mil → ~50,3 mil) e o pool de consultas em ~3%. *(Superado em 19/11: a decisão final é **excluir**, ver o registro acima. Este item ficou como histórico: a proposta anterior era incluí-los e reportar com e sem eles.)* *(seções 2, 7)*
+
+### Comentário 4 — "não seria interessante exibir os links?"
+- Vi que a decisão "texto que representa o item" só tratava da entrada do modelo (título + features + descrição) e não dizia o que a saída mostra.
+  → **Decidimos** que a saída da recomendação mostra, para cada item, o título e o **link do produto**, montado a partir do `parent_asin` (`https://www.amazon.com/dp/{parent_asin}`). O link não entra no texto vetorizado: ele é só exibição. A conferir: se o link abre para itens antigos ou descontinuados. *(seção 3 e demo)*
+
+## 2026-11-19 — Caso de uso: plataforma própria (comentário da professora)
+
+### Comentário 5 — "integrar ao site original ou plataforma à parte?"
+- Vi o comentário da professora perguntando se o recomendador seria integrado ao site do repositório original ou se seria uma plataforma à parte que reaproveita as informações do dataset. O diário não tinha decisão sobre isso.
+  → **Decidimos** (Matheus, 19/11): **plataforma própria**, com front-end nosso, usando o catálogo de jogos do Amazon Reviews 2023 como base de dados. O foco é a **busca** (texto → jogos), sem perfil de usuário. O link de cada jogo continua apontando para a Amazon (comentário 4), só para exibição. *(seções 1, 7)*
+- Consequências a tratar:
+  - O front-end não entra na fase de exploração. É só uma demo para mostrar os resultados, e o produto final continua sendo o estudo comparativo. **Confirmar com a professora** se a demo vale nota e qual o nível de acabamento esperado.
+  - Na seção 7, o teste A/B passa a ser **proposto**, não executado: não temos usuários reais, então descrevemos como seria (busca de referência contra busca neural) e quais métricas de negócio observar.
+  - Na seção 1, descrever o usuário como visitante de uma plataforma de descoberta de jogos, que digita o que procura em texto livre.
+  - A professora também pediu fluxogramas: o fluxo da plataforma (consulta → vetorização → busca → ranking → resposta) entra na arquitetura.
+
+## 2026-11-20 — Fechamento de relevância e corte do teste
+
+- Vi que o pool de consultas de jogos (teste, 100 caracteres ou mais, nota ≥ 4) tem **14.726 consultas** em 4.300 itens com o teste completo, e **12.227 consultas** em 3.740 itens com o teste até março/2023 (38.448 reviews de jogos no teste, contra 46.260). O corte tira 2.499 consultas (17%). *(`scripts/consulta_corte_marco.py`)*
+  → **Decidimos** encerrar o teste em março/2023, porque o volume mensal cai de 38,2 mil (mar) para 5,5 mil (ago), provavelmente pelo fim da coleta. As 12.227 consultas passam a ser o número de referência. Os 14.726 do diário anterior valem para o teste completo. *(seções 2, 7)*
+- **Decidimos** usar só avaliações de **nota 4 e 5** como consulta. O teste de sensibilidade com nota 1 (e com nota 5) foi descartado. O Quadro "Decisões em aberto" do Documento de Escopo agora diz "Notas 1 a 3 não são usadas como consulta". *(seção 2)*
+- Seção "Dados, definição de relevância e divisão temporal" reescrita em versão enxuta: 595 palavras de corpo, contra 1.814 antes. Aplicada no Google Doc (seção 4) e em `docs/relatorio/02-dados.md` (2.3 a 2.7).
+- Capa inserida no Documento de Escopo (UNITINS, Sistemas de Informação, Palmas, 2026, com a dupla e a professora). Tabela "Decisões em aberto" (Quadro 1) e a subseção 3.12 removidas do Docs: as decisões estão nas subseções 4.1 a 4.5. A decisão de plataforma própria, que só estava na tabela, passou para a 4.5. Sumário: inserir pelo Google Docs (Inserir > Índice), pois a API não cria.

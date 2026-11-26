@@ -1,0 +1,103 @@
+# Plano do projeto (definido em 26/11/2026)
+
+Ponto de partida para a implementação. Meta: algo ambicioso, porém **fazível** até **04/12/2026**.
+Ideia central: a demo **mostra o experimento ao vivo**, e cada função da tela responde a uma pergunta da avaliação.
+
+As decisões sobre dados (catálogo, consultas, relevância, divisão temporal) estão em `diario-exploracao.md` e `relatorio/02-dados.md`.
+
+## Situação em 26/11
+
+- Exploração e decisões sobre os dados: praticamente fechadas.
+- Esqueleto criado (`src/`, `artefatos/`, `.gitignore`, `README.md`) e Git no branch `main` com o commit inicial, **ainda sem remoto**. Os arquivos gerados em parquet ficam em `artefatos/`.
+- Nenhuma funcionalidade do plano está implementada.
+- O Italo tem trabalho de motor neural na máquina dele (a seção 5 do Documento de Escopo cita TF-IDF, BM25, BGE-M3, Qdrant e testes com parte dos dados). **Ainda não recebido nem conferido.**
+- A mensagem de alinhamento para o Italo foi redigida; a resposta dele está pendente.
+
+## Divisão de trabalho
+
+**Matheus (CPU):** arquivos base em parquet, popularidade, BM25, script de métricas, comparação exata x ANN, front da demo.
+**Italo (máquina melhor):** embeddings, Qdrant, busca neural; reranker se sobrar tempo.
+
+O Italo vetoriza a partir dos arquivos base, para os dois usarem os mesmos dados.
+
+## Stack
+
+- **FastAPI + Jinja2 + HTMX**, CSS próprio ou Tailwind. Parquet + DuckDB. (Angular descartado pelo escopo; Streamlit descartado por preferência do Matheus.)
+- Se o front ficar ruim ou fora do pretendido, dar um passo atrás.
+- Visual inspirado em loja online, com **nome e marca próprios** e aviso de demo acadêmica, sem logotipo da Amazon.
+- FAISS para Flat x ANN (HNSW, IVF); Qdrant no motor do Italo.
+
+## Estrutura de código
+
+```
+src/
+  dados/       gera catalogo, consultas e popularidade
+  busca/       popularidade.py, bm25.py, neural.py
+  avaliacao/   metricas.py
+  web/         main.py, rotas, templates/, static/
+```
+
+Todo motor segue o mesmo contrato, `buscar(consulta, k) -> list[Resultado]`, usado pela avaliação e pelo site.
+A latência é medida num script separado, direto no motor e sempre na mesma máquina.
+
+## Contrato de dados
+
+| Arquivo | Conteúdo |
+|---|---|
+| `catalogo` | jogos: `parent_asin`, texto (título + features + descrição), imagem, preço, nota média no treino |
+| `consultas_val`, `consultas_test` | `query_id`, texto da review, `parent_asin` relevante; sem pares usuário-item repetidos |
+| `popularidade` | contagem por jogo, só no treino |
+| `resultados/<metodo>` | `query_id`, `parent_asin`, `posicao` (top 100) |
+| vetores (do Italo) | `.npy` do catálogo e das consultas, cada um com a lista de IDs na mesma ordem |
+
+Conferência: cerca de 46,5 mil jogos e até 12.227 consultas de teste (a deduplicação pode reduzir).
+Com um item relevante por consulta, Recall@K = HitRate@K.
+
+## Rotas da demo
+
+| Rota | Função |
+|---|---|
+| `/` | Loja com os populares |
+| `/buscar?q=...&metodo=...` | Resultados da busca |
+| `/comparar/{query_id}` | Métodos lado a lado, destacando o jogo correto |
+| `/metricas` | Tabelas e gráficos |
+
+## Pacote principal
+
+| Destaque | O que aparece | Responde a | Esforço |
+|---|---|---|---|
+| Arena de busca | BM25, neural e híbrido lado a lado, jogo correto destacado, tempo de cada um | Pergunta 1 | Baixo |
+| Busca híbrida | BM25 + neural com Reciprocal Rank Fusion | Seções 3 e 6 | Baixo |
+| Controle de ANN | Slider de `efSearch` com ANN Recall e latência no gráfico | Pergunta 2 | Médio |
+| Busca em português | Consulta em PT achando jogos descritos em inglês (BGE-M3). Só demonstração, não avaliada | Seção 6 | Quase zero |
+| Modo "sem cola" | Esconde o nome do jogo nas consultas e mede a queda de cada método | Pergunta 3 | Médio |
+
+**Extras, só se sobrar tempo:** reranker nos top 100; consultas reescritas por LLM (como no Amazon-C4); "por que este resultado?".
+**Fora do escopo:** chatbot, login, recomendação personalizada, mapa 3D de embeddings.
+
+## Cronograma com corte
+
+| Até | Entrega | Se atrasar |
+|---|---|---|
+| 27/11 | Estrutura, Git, arquivos base, BM25 e loja funcionando | Nada é cortado |
+| 29/11 | Métricas, neural plugado, arena e híbrido | "Sem cola" sai da tela e fica só no relatório |
+| 30/11 | ANN com slider | Vira gráfico estático |
+| 01/12 | Extras | Pulam todos |
+| 02–03/12 | Relatório, fluxogramas, slides e ensaio | Sem funcionalidade nova |
+
+## Próximo passo
+
+Aguardando o **"pode ir"** do Matheus para:
+
+1. Criar a estrutura e iniciar o Git (`raw/`, `.venv/` e parquet no `.gitignore`).
+2. Escrever o script de `catalogo`, `consultas` e `popularidade`, explicando a deduplicação e o corte de março.
+3. Conferir as contagens contra o diário.
+4. Registrar as decisões no diário (seções 2 e 3).
+
+## Pendências
+
+- Italo: modelos usados (BGE-M3? BLaIR?), embeddings completos ou amostra, BM25/TF-IDF já feitos?
+- Confirmar com a professora se a demo conta para a nota.
+- Corrigir na seção 2: os 3.776 jogos vieram do classificador por n-gramas de caracteres (92,8%), não do de palavras (93,3%).
+- Seção 2: alguns números (30,7% de itens novos, 370 mil reviews, 1,9% com título) são do teste completo, anterior ao corte de março/2023.
+- Documento de Escopo, seção 5: trocar o exemplo em português por um real e incluir o baseline de popularidade.

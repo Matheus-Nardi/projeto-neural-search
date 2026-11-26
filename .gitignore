@@ -1,0 +1,25 @@
+# Dados brutos e gerados (grandes; recriados por script)
+raw/
+artefatos/
+*.parquet
+*.npy
+*.jsonl
+*.jsonl.gz
+*.faiss
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Ambiente, segredos e configurações locais
+.env
+.env.*
+!.env.example
+.claude/
+.idea/
+.vscode/
+
+# Modelo de capa de outro trabalho (fica só local)
+capa.tex
