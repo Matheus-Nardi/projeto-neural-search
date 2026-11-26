@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block conteudo %}
+<section class="bloco-cabecalho-secao">
+  <div>
+    <h1 class="titulo-secao">Jogos mais populares no treino</h1>
+    <p class="subtitulo-secao">
+      Ordenados pelo volume de avaliações no conjunto de treino
+      ({{ "popularidade.parquet real" if popularidade_real else "dados de teste sintéticos" }}).
+      Exibindo {{ populares | length }} jogos.
+    </p>
+    <div class="atalhos-consulta">
+      <span>Testar busca rápida:</span>
+      {% for exemplo in exemplos_consulta %}
+      <a class="chip-consulta" href="/buscar?q={{ exemplo | urlencode }}&metodo={{ metodo_selecionado | urlencode }}">
+        {{ exemplo }}
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="controles-limite" aria-label="Quantidade de jogos exibidos">
+    {% for qtd in (12, 24, 48, 96) %}
+    <a href="/?limite={{ qtd }}" class="btn-secundario {% if limite == qtd %}ativo{% endif %}">
+      Top {{ qtd }}
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+{% if populares %}
+<section class="grade-jogos" aria-label="Catálogo de jogos populares">
+  {% for item in populares %}
+  {% set badge_posicao = "#" ~ item.posicao_pop ~ " popular" %}
+  {% set badge_extra = (item.n_treino | inteiro_fmt) ~ " reviews no treino" %}
+  {% include "partials/card_jogo.html" %}
+  {% endfor %}
+</section>
+{% else %}
+<div class="estado-vazio">
+  <h2>Nenhum jogo encontrado no ranking de popularidade</h2>
+  <p class="subtitulo-secao">Verifique os arquivos em <code>artefatos/</code>.</p>
+</div>
+{% endif %}
+{% endblock %}

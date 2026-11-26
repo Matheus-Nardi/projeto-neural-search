@@ -1,0 +1,68 @@
+<article class="card-jogo">
+  <div class="card-topo">
+    <span class="card-posicao">{{ badge_posicao }}</span>
+    <span class="card-score">{{ badge_extra }}</span>
+  </div>
+
+  <div class="card-img-caixa">
+    {% if item.imagem %}
+    <img
+      src="{{ item.imagem }}"
+      alt="{{ item.titulo }}"
+      class="card-img"
+      onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
+    >
+    <div class="card-img-fallback" hidden>
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#888C8C" stroke-width="1.6" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <circle cx="8.5" cy="8.5" r="1.5" />
+        <polyline points="21 15 16 10 5 21" />
+      </svg>
+      <span>Imagem indisponível</span>
+    </div>
+    {% else %}
+    <div class="card-img-fallback">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#888C8C" stroke-width="1.6" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <circle cx="8.5" cy="8.5" r="1.5" />
+        <polyline points="21 15 16 10 5 21" />
+      </svg>
+      <span>Sem imagem no catálogo</span>
+    </div>
+    {% endif %}
+  </div>
+
+  <h2 class="card-titulo" title="{{ item.titulo }}">
+    <a href="{{ item.url_loja }}" target="_blank" rel="noopener noreferrer">
+      {{ item.titulo }}
+    </a>
+  </h2>
+
+  <div class="card-meta">
+    <div class="card-nota">
+      {% if item.nota_media_treino is not none %}
+      <span class="estrelas">&#9733; {{ item.nota_media_treino | nota_fmt }}</span>
+      <span class="card-nota-ausente">({{ item.n_reviews_treino | inteiro_fmt }} no treino)</span>
+      {% else %}
+      <span class="card-nota-ausente">Sem avaliações no treino</span>
+      {% endif %}
+    </div>
+
+    {% if item.preco is not none %}
+    <div class="card-preco">{{ item.preco | preco_usd }}</div>
+    {% else %}
+    <div class="card-preco-ausente">Preço não informado</div>
+    {% endif %}
+  </div>
+
+  {% if item.texto %}
+  <p class="card-resumo">{{ item.texto | resumo(140) }}</p>
+  {% endif %}
+
+  <div class="card-rodape">
+    <a href="{{ item.url_loja }}" target="_blank" rel="noopener noreferrer" class="btn-acao-primaria">
+      Ver produto
+    </a>
+    <span class="card-asin">{{ item.parent_asin }}</span>
+  </div>
+</article>

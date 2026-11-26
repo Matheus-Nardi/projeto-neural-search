@@ -1,0 +1,233 @@
+"""Carregamento somente leitura do catálogo e da popularidade para a interface web."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from src import config
+
+logger = logging.getLogger(__name__)
+
+_COLUNAS_CATALOGO = [
+    "parent_asin",
+    "titulo",
+    "texto",
+    "imagem",
+    "preco",
+    "nota_media_treino",
+    "n_reviews_treino",
+]
+
+
+def eh_asin_sintetico(parent_asin: str) -> bool:
+    """Identifica o prefixo adotado pelos fixtures sintéticos (``B00GAME...``)."""
+    return str(parent_asin).startswith("B00GAME")
+
+
+def _limpar_opcional(valor: Any) -> Any:
+    """Converte NaN/NA do pandas em ``None``."""
+    if valor is None:
+        return None
+    try:
+        if pd.isna(valor):
+            return None
+    except TypeError:
+        pass
+    return valor
+
+
+def normalizar_item_catalogo(registro: dict[str, Any]) -> dict[str, Any]:
+    """Padroniza tipos e campos opcionais de um item do catálogo para o template."""
+    asin = str(registro["parent_asin"])
+    titulo_bruto = _limpar_opcional(registro.get("titulo"))
+    titulo = str(titulo_bruto).strip() if titulo_bruto else ""
+    if not titulo:
+        titulo = f"Jogo {asin} (sem título)"
+
+    texto_bruto = _limpar_opcional(registro.get("texto"))
+    texto = str(texto_bruto).strip() if texto_bruto else ""
+
+    imagem_bruta = _limpar_opcional(registro.get("imagem"))
+    imagem = str(imagem_bruta).strip() if imagem_bruta else None
+    if imagem == "":
+        imagem = None
+
+    preco_bruto = _limpar_opcional(registro.get("preco"))
+    preco = float(preco_bruto) if preco_bruto is not None else None
+
+    nota_bruta = _limpar_opcional(registro.get("nota_media_treino"))
+    nota_media = float(nota_bruta) if nota_bruta is not None else None
+
+    n_reviews_bruto = _limpar_opcional(registro.get("n_reviews_treino"))
+    n_reviews = int(n_reviews_bruto) if n_reviews_bruto is not None else 0
+
+    return {
+        "parent_asin": asin,
+        "titulo": titulo,
+        "texto": texto,
+        "imagem": imagem,
+        "preco": preco,
+        "nota_media_treino": nota_media,
+        "n_reviews_treino": n_reviews,
+        "url_loja": f"https://www.amazon.com/dp/{asin}",
+    }
+
+
+def gerar_fixtures_em_memoria(n_jogos: int = 50, seed: int = 42) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Gera catálogo e popularidade sintéticos em memória (sem gravar em disco)."""
+    try:
+        from tests.fixtures.gerar import _gerar_catalogo, _gerar_popularidade
+
+        rng = np.random.default_rng(seed)
+        df_cat = _gerar_catalogo(n_jogos, rng)
+        df_pop = _gerar_popularidade(df_cat)
+        return df_cat, df_pop
+    except ImportError:
+        # Fallback mínimo caso a pasta tests/ não esteja empacotada (ex.: Docker enxuto)
+        linhas_cat = [
+            {
+                "parent_asin": f"B00GAME{i:03d}",
+                "titulo": f"Chronicle Demo Game {i + 1}",
+                "texto": f"Chronicle Demo Game {i + 1}. Single player adventure and RPG mechanics.",
+                "imagem": None,
+                "preco": None if i % 4 == 0 else round(19.99 + i * 2.5, 2),
+                "nota_media_treino": 4.5 if i < 8 else None,
+                "n_reviews_treino": max(0, (10 - i) * 12) if i < 8 else 0,
+            }
+            for i in range(10)
+        ]
+        df_cat = pd.DataFrame(linhas_cat)
+        conhecidos = df_cat[df_cat["n_reviews_treino"] > 0].sort_values(
+            by=["n_reviews_treino", "parent_asin"], ascending=[False, True]
+        )
+        df_pop = pd.DataFrame(
+            {
+                "parent_asin": conhecidos["parent_asin"].astype(str),
+                "n_treino": conhecidos["n_reviews_treino"].astype("int64"),
+                "posicao": np.arange(1, len(conhecidos) + 1, dtype="int64"),
+            }
+        )
+        return df_cat, df_pop
+
+
+@dataclass
+class RepositorioCatalogo:
+    """Índice em memória do catálogo e ranking de popularidade (somente leitura)."""
+
+    itens_por_asin: dict[str, dict[str, Any]]
+    ordem_popularidade: list[tuple[str, int, int]]  # (parent_asin, posicao, n_treino)
+    dados_sinteticos: bool
+    popularidade_real_disponivel: bool
+    origem_dados: str
+
+    @property
+    def total_jogos(self) -> int:
+        return len(self.itens_por_asin)
+
+    def obter_item(self, parent_asin: str) -> dict[str, Any] | None:
+        return self.itens_por_asin.get(str(parent_asin))
+
+    def obter_populares(self, limite: int = 24, deslocamento: int = 0) -> list[dict[str, Any]]:
+        """Devolve os jogos mais populares com posição e contagem no treino."""
+        trecho = self.ordem_popularidade[deslocamento : deslocamento + limite]
+        saida: list[dict[str, Any]] = []
+        for asin, pos, n_treino in trecho:
+            item = self.itens_por_asin.get(asin)
+            if item is None:
+                continue
+            copia = dict(item)
+            copia["posicao_pop"] = pos
+            copia["n_treino"] = n_treino
+            saida.append(copia)
+        return saida
+
+
+def _indexar_catalogo(df_cat: pd.DataFrame) -> dict[str, dict[str, Any]]:
+    """Indexa as linhas do DataFrame de catálogo por ``parent_asin``."""
+    itens: dict[str, dict[str, Any]] = {}
+    colunas = [c for c in _COLUNAS_CATALOGO if c in df_cat.columns]
+    for row in df_cat[colunas].itertuples(index=False, name=None):
+        reg = dict(zip(colunas, row))
+        item = normalizar_item_catalogo(reg)
+        itens[item["parent_asin"]] = item
+    return itens
+
+
+def _extrair_ordem_pop(df_pop: pd.DataFrame) -> list[tuple[str, int, int]]:
+    """Extrai ``(parent_asin, posicao, n_treino)`` ordenado por posição."""
+    ordenado = df_pop.sort_values("posicao", ascending=True)
+    return [
+        (str(asin), int(pos), int(n_treino))
+        for asin, pos, n_treino in zip(
+            ordenado["parent_asin"],
+            ordenado["posicao"],
+            ordenado["n_treino"],
+        )
+    ]
+
+
+def carregar_repositorio_catalogo(dir_artefatos: Path | None = None) -> RepositorioCatalogo:
+    """Lê ``catalogo.parquet`` e ``popularidade.parquet`` sem alterar arquivos em disco.
+
+    Se os arquivos não existirem no diretório informado, gera dados sintéticos
+    em memória para que a interface funcione sem gravar nada em ``config.ARTEFATOS``.
+    """
+    raiz = Path(dir_artefatos) if dir_artefatos is not None else config.ARTEFATOS
+    caminho_cat = raiz / "catalogo.parquet"
+    caminho_pop = raiz / "popularidade.parquet"
+
+    if caminho_cat.exists():
+        df_cat = pd.read_parquet(caminho_cat, columns=_COLUNAS_CATALOGO)
+        itens = _indexar_catalogo(df_cat)
+        eh_sintetico = any(eh_asin_sintetico(asin) for asin in list(itens)[:20])
+
+        if caminho_pop.exists():
+            df_pop = pd.read_parquet(caminho_pop, columns=["parent_asin", "n_treino", "posicao"])
+            ordem_pop = _extrair_ordem_pop(df_pop)
+            pop_real = not eh_sintetico
+            origem = str(raiz)
+        else:
+            logger.warning(
+                "Arquivo popularidade.parquet não encontrado em %s; ordenando por n_reviews_treino.",
+                raiz,
+            )
+            df_conhecidos = df_cat[df_cat["n_reviews_treino"] > 0].sort_values(
+                by=["n_reviews_treino", "parent_asin"],
+                ascending=[False, True],
+            )
+            ordem_pop = [
+                (str(asin), idx, int(n_rev))
+                for idx, (asin, n_rev) in enumerate(
+                    zip(df_conhecidos["parent_asin"], df_conhecidos["n_reviews_treino"]),
+                    start=1,
+                )
+            ]
+            pop_real = False
+            origem = f"{raiz} (sem popularidade.parquet)"
+
+        return RepositorioCatalogo(
+            itens_por_asin=itens,
+            ordem_popularidade=ordem_pop,
+            dados_sinteticos=eh_sintetico,
+            popularidade_real_disponivel=pop_real,
+            origem_dados=origem,
+        )
+
+    logger.warning(
+        "Catálogo não encontrado em %s; usando fixtures sintéticos em memória.",
+        raiz,
+    )
+    df_cat, df_pop = gerar_fixtures_em_memoria()
+    return RepositorioCatalogo(
+        itens_por_asin=_indexar_catalogo(df_cat),
+        ordem_popularidade=_extrair_ordem_pop(df_pop),
+        dados_sinteticos=True,
+        popularidade_real_disponivel=False,
+        origem_dados="fixtures em memória",
+    )

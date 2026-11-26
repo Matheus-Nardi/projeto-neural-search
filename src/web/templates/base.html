@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ titulo_pagina }}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body id="topo">
+  <header class="cabecalho-principal">
+    <a class="marca-link" href="/" aria-label="PixelBusca início">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect x="2" y="5" width="24" height="18" rx="4" fill="#232F3E" stroke="#FF9900" stroke-width="2" />
+        <rect x="7" y="11" width="6" height="2" fill="#FF9900" />
+        <rect x="9" y="9" width="2" height="6" fill="#FF9900" />
+        <circle cx="19" cy="12" r="1.7" fill="#FEBD69" />
+        <circle cx="22" cy="15" r="1.7" fill="#FFD814" />
+      </svg>
+      <span class="marca-texto">
+        <span class="marca-nome">PixelBusca</span>
+        <span class="marca-subtitulo">Demo acadêmica</span>
+      </span>
+    </a>
+
+    <form
+      class="barra-busca-form"
+      action="/buscar"
+      method="get"
+      {% if eh_pagina_busca %}
+      hx-get="/buscar"
+      hx-target="#resultados-busca"
+      hx-swap="outerHTML"
+      hx-push-url="true"
+      hx-indicator="#indicador-busca"
+      {% endif %}
+    >
+      <label for="select-metodo" class="sr-only" hidden>Motor de busca</label>
+      <select
+        id="select-metodo"
+        name="metodo"
+        class="busca-select-motor"
+        aria-label="Motor de busca"
+        {% if eh_pagina_busca %}
+        hx-get="/buscar"
+        hx-target="#resultados-busca"
+        hx-swap="outerHTML"
+        hx-push-url="true"
+        hx-include="closest form"
+        hx-trigger="change"
+        hx-indicator="#indicador-busca"
+        {% endif %}
+      >
+        {% for motor in motores %}
+        <option value="{{ motor.nome }}" {% if motor.nome == metodo_selecionado %}selected{% endif %}>
+          {{ motor.rotulo }}
+        </option>
+        {% endfor %}
+      </select>
+
+      <input
+        type="search"
+        name="q"
+        value="{{ consulta }}"
+        class="busca-input"
+        placeholder="Descreva o jogo que você procura ou cole uma review em inglês..."
+        aria-label="Consulta de busca"
+      >
+
+      <button type="submit" class="busca-submit" aria-label="Buscar jogos">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F1111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+      </button>
+    </form>
+
+    <div class="cabecalho-badge">
+      <span class="cabecalho-badge-linha1">UNITINS · 2026/2</span>
+      <span class="cabecalho-badge-linha2">Catálogo: {{ total_jogos | inteiro_fmt }} jogos</span>
+    </div>
+  </header>
+
+  <nav class="cabecalho-secundario" aria-label="Navegação da demonstração">
+    <div class="nav-links">
+      {% for item in navegacao %}
+      <a href="{{ item.href }}" class="nav-link {% if item.ativo %}ativo{% endif %}">{{ item.titulo }}</a>
+      {% endfor %}
+    </div>
+    <div class="nav-meta">
+      <span>Projeto A2 — Neural Search em Jogos</span>
+      <span id="indicador-busca" class="htmx-indicator">Buscando...</span>
+    </div>
+  </nav>
+
+  <div class="faixas-contexto">
+    <div class="faixa-aviso" role="note">
+      <span>
+        <strong>Demo acadêmica:</strong> experimento comparativo de busca e recomendação sobre jogos (catálogo público de Video Games, 2023), sem vínculo comercial.
+      </span>
+      <span class="subtitulo-secao">
+        {% if popularidade_real %}
+        Vitrine inicial com popularidade real do treino.
+        {% else %}
+        Vitrine inicial usando dados sintéticos de demonstração.
+        {% endif %}
+      </span>
+    </div>
+
+    {% if exibir_dados_teste %}
+    <div class="faixa-aviso-teste" role="alert">
+      <span class="selo-teste">dados de teste</span>
+      <span>
+        {% if usando_motor_falso %}
+        A busca está executando um <strong>motor de demonstração (falso)</strong> sobre <strong>dados de teste</strong> (fixtures sintéticos), porque os motores reais de <code>src/busca/</code> ainda não estão ativos. Os resultados da busca são apenas ilustrativos.
+        {% else %}
+        Esta instância está carregando <strong>dados de teste</strong> (catálogo sintético) para verificação.
+        {% endif %}
+      </span>
+    </div>
+    {% endif %}
+  </div>
+
+  <main class="conteudo-principal">
+    {% block conteudo %}{% endblock %}
+  </main>
+
+  <footer class="rodape-simples">
+    <a href="#topo" class="rodape-topo-link">Voltar ao topo</a>
+    <div class="rodape-info">
+      PixelBusca — Demonstração acadêmica · Tópicos Especiais em Sistemas de Recomendação (UNITINS 2026/2) · Matheus Nardi &amp; Italo Vieira
+    </div>
+  </footer>
+</body>
+</html>
