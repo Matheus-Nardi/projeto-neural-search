@@ -1,14 +1,17 @@
-"""Página de detalhes do jogo, com a explicação do TF-IDF e do BM25 (T14)."""
+"""Página de detalhes do jogo, explicação léxica (T14) e comparação de texto (T16)."""
 
 from __future__ import annotations
-
-from typing import Any
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse
 
 from src.web.dependencias import contexto_base, obter_estado, templates
-from src.web.explicacao import METODOS_LEXICOS, montar_bloco, parametros_query
+from src.web.explicacao import (
+    METODOS_LEXICOS,
+    link_aba_jogo,
+    montar_bloco,
+    parametros_query,
+)
 from src.web.motores import rotulo_motor
 
 router = APIRouter()
@@ -20,12 +23,15 @@ def detalhes_jogo(
     parent_asin: str,
     q: str = Query(default="", max_length=2000),
     metodo: str = Query(default="", max_length=100),
+    aba: str = Query(default="detalhes", max_length=30),
 ) -> HTMLResponse:
-    """Metadados do jogo e, com ``q``, a contribuição de cada termo no TF-IDF e no BM25."""
+    """Metadados do jogo, explicação léxica (com ``q``) e aba de comparação de texto."""
     estado = obter_estado(request)
     consulta = q.strip()
     origem = metodo.strip()
+    aba_ativa = "comparar" if aba.strip().lower() == "comparar" else "detalhes"
     item = estado.catalogo.obter_item(parent_asin)
+    segmentos_disponiveis = bool(estado.segmentos and estado.segmentos.disponivel)
 
     ctx = contexto_base(
         request,
@@ -45,12 +51,23 @@ def detalhes_jogo(
             "link_voltar": (
                 f"/buscar?{parametros_query(consulta, origem)}" if consulta else "/"
             ),
+            "aba_ativa": aba_ativa,
+            "segmentos_disponiveis": segmentos_disponiveis,
+            "mostrar_abas": segmentos_disponiveis or aba_ativa == "comparar",
+            "link_aba_detalhes": link_aba_jogo(parent_asin, "detalhes", consulta, origem),
+            "link_aba_comparar": link_aba_jogo(parent_asin, "comparar", consulta, origem),
+            "comparacao_texto": None,
             "blocos": [],
         }
     )
 
     if item is None:
         return templates.TemplateResponse(request, "jogo.html", ctx, status_code=404)
+
+    if aba_ativa == "comparar":
+        if segmentos_disponiveis and estado.segmentos is not None:
+            ctx["comparacao_texto"] = estado.segmentos.obter_jogo(item["parent_asin"])
+        return templates.TemplateResponse(request, "jogo.html", ctx)
 
     if consulta:
         # O método usado na busca vem primeiro (e define as cores); sem ele, o BM25.

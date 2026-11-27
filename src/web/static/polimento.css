@@ -158,3 +158,48 @@ button, input { font-family: "Figtree", Arial, sans-serif; }
 .jogo-dados .card-nota { color: #fff; }
 .porque-consulta .consulta-exibida { border: 0; background: none; padding: 0; margin: 6px 0 0; }
 .porque mark.destaque { padding: 1px 0; border-radius: 2px; }
+
+/* T16: abas da página do jogo e comparação de texto */
+.jogo-abas { margin: 20px 0 18px; }
+.jogo-abas .segmentado a { padding: 8px 18px; font-size: 14px; transition: background-color .15s, color .15s; }
+.jogo-abas .segmentado a:hover:not(.ativo) { background: #f3f5f6; }
+.jogo-abas .segmentado a:focus-visible, .comparar-corpo:focus-visible { outline: 3px solid #2162a1; outline-offset: 2px; }
+
+.comparar-texto { display: flex; flex-direction: column; gap: 16px; }
+.comparar-cabecalho { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
+.comparar-cabecalho .titulo-secao { margin: 0 0 4px; font-size: 24px; font-weight: 800; letter-spacing: -.015em; }
+.comparar-nota { margin: 0; color: #565959; font-size: 13.5px; max-width: 720px; }
+
+.seg-legenda { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 0; padding: 8px 14px; background: #fff; border-radius: 14px; box-shadow: var(--sombra); font-size: 12.5px; font-weight: 600; color: #2b3035; }
+.seg-legenda li { display: inline-flex; align-items: center; gap: 7px; }
+.seg-legenda li::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--cor-parte); flex-shrink: 0; }
+
+/* Paleta discreta, compartilhada entre legenda e ambas as colunas */
+.parte-titulo    { --cor-parte: #2563a6; --cor-rotulo: #1c4e87; --fundo-parte: #f5f8fc; }
+.parte-features  { --cor-parte: #1b8a6b; --cor-rotulo: #146950; --fundo-parte: #f3faf7; }
+.parte-descricao { --cor-parte: #6b5ca5; --cor-rotulo: #504282; --fundo-parte: #f7f6fb; }
+.parte-review    { --cor-parte: #c97a16; --cor-rotulo: #945608; --fundo-parte: #fdf9f2; }
+
+.comparar-colunas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.comparar-coluna { background: #fff; border-radius: 18px; box-shadow: var(--sombra); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.comparar-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 18px 22px 14px; border-bottom: 1px solid #eceeee; }
+.comparar-topo h3 { margin: 0; font-size: 17px; font-weight: 800; color: #0f1111; }
+.comparar-origem { margin: 2px 0 0; font-size: 12.5px; color: #565959; }
+.comparar-contadores { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.comparar-pilula { display: inline-flex; align-items: center; background: #f2f4f5; color: #2b3035; border-radius: 999px; padding: 4px 11px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.comparar-pilula.destaque { background: #fdf2e0; color: #8c5006; }
+
+.comparar-corpo { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 10px; max-height: 760px; overflow-y: auto; scrollbar-width: thin; }
+.seg-bloco { flex-shrink: 0; border-left: 3px solid var(--cor-parte); background: var(--fundo-parte); border-radius: 0 10px 10px 0; padding: 10px 14px; }
+.seg-cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 5px; }
+.seg-rotulo { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--cor-rotulo); }
+.seg-meta-review { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; color: #565959; }
+.seg-meta-review > span:not(:first-child):not(.seg-cortada)::before { content: "·"; margin-right: 8px; color: #b4b9bc; }
+.seg-cortada { background: #f7e6c4; color: #7a4604; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 700; }
+.seg-texto { margin: 0; font-size: 14.5px; line-height: 1.65; color: #0f1111; overflow-wrap: anywhere; }
+.seg-sem-reviews { flex-shrink: 0; border: 1px dashed #d5d9d9; border-radius: 12px; background: #f8f9fa; color: #565959; padding: 14px 16px; font-size: 13.5px; line-height: 1.5; }
+
+@media (max-width: 900px) {
+  .comparar-colunas { grid-template-columns: 1fr; }
+  .comparar-corpo { max-height: 460px; }
+}

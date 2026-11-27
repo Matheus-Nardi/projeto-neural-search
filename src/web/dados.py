@@ -4,15 +4,34 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 
 from src import config
 
 logger = logging.getLogger(__name__)
+
+_ROTULOS_PARTE: dict[str, str] = {
+    "titulo": "Título",
+    "features": "Features",
+    "descricao": "Descrição",
+    "review": "Review",
+}
+_COLUNAS_SEGMENTOS = [
+    "parent_asin",
+    "ordem",
+    "parte",
+    "texto",
+    "nota",
+    "helpful_vote",
+    "timestamp",
+    "cortada",
+]
 
 _COLUNAS_CATALOGO = [
     "parent_asin",
@@ -276,3 +295,111 @@ def carregar_repositorio_catalogo(dir_artefatos: Path | None = None) -> Reposito
         popularidade_real_disponivel=False,
         origem_dados="fixtures em memória",
     )
+
+
+def _formatar_data_ms(ts_ms: int | None) -> str:
+    """Converte timestamp em milissegundos UTC para ``DD/MM/AAAA``."""
+    if ts_ms is None:
+        return ""
+    return datetime.fromtimestamp(int(ts_ms) / 1000.0, tz=timezone.utc).strftime("%d/%m/%Y")
+
+
+class LeitorSegmentos:
+    """Leitura sob demanda de ``com_reviews_uteis/segmentos.parquet`` por ``parent_asin``."""
+
+    def __init__(self, caminho: Path | None) -> None:
+        self.caminho = caminho
+        self.disponivel = False
+        if caminho is not None and caminho.exists():
+            try:
+                esquema = pq.read_schema(caminho)
+                colunas = set(esquema.names)
+                if all(c in colunas for c in _COLUNAS_SEGMENTOS):
+                    self.disponivel = True
+                else:
+                    logger.warning(
+                        "Arquivo %s sem todas as colunas esperadas; aba de comparação desativada.",
+                        caminho,
+                    )
+            except Exception:
+                logger.warning(
+                    "Não foi possível abrir %s; aba de comparação desativada.",
+                    caminho,
+                    exc_info=True,
+                )
+
+    def obter_jogo(self, parent_asin: str) -> dict[str, Any] | None:
+        """Carrega as partes indexadas de um jogo (sem e com reviews)."""
+        if not self.disponivel or self.caminho is None:
+            return None
+
+        try:
+            df = pd.read_parquet(
+                self.caminho,
+                columns=_COLUNAS_SEGMENTOS,
+                filters=[("parent_asin", "==", str(parent_asin))],
+            )
+        except Exception:
+            logger.warning(
+                "Falha ao ler segmentos de %s em %s.",
+                parent_asin,
+                self.caminho,
+                exc_info=True,
+            )
+            return None
+
+        partes_sem: list[dict[str, Any]] = []
+        reviews: list[dict[str, Any]] = []
+
+        if not df.empty:
+            df = df.sort_values("ordem", ascending=True, kind="mergesort")
+            indice_review = 0
+            for row in df.itertuples(index=False):
+                parte = str(row.parte)
+                texto = str(row.texto) if row.texto is not None else ""
+                if not texto:
+                    continue
+                if parte == "review":
+                    indice_review += 1
+                    nota = _limpar_opcional(row.nota)
+                    votos = _limpar_opcional(row.helpful_vote)
+                    ts = _limpar_opcional(row.timestamp)
+                    cortada = _limpar_opcional(row.cortada)
+                    reviews.append(
+                        {
+                            "parte": "review",
+                            "rotulo": f"Review #{indice_review}",
+                            "texto": texto,
+                            "nota": int(nota) if nota is not None else None,
+                            "helpful_vote": int(votos) if votos is not None else 0,
+                            "timestamp": int(ts) if ts is not None else None,
+                            "data_fmt": _formatar_data_ms(int(ts)) if ts is not None else "",
+                            "cortada": bool(cortada) if cortada is not None else False,
+                        }
+                    )
+                else:
+                    partes_sem.append(
+                        {
+                            "parte": parte,
+                            "rotulo": _ROTULOS_PARTE.get(parte, parte.capitalize()),
+                            "texto": texto,
+                        }
+                    )
+
+        partes_com = [*partes_sem, *reviews]
+        chars_sem = len(" ".join(p["texto"] for p in partes_sem))
+        chars_com = len(" ".join(p["texto"] for p in partes_com))
+        return {
+            "partes_sem": partes_sem,
+            "reviews": reviews,
+            "chars_sem": chars_sem,
+            "chars_com": chars_com,
+            "diferenca_chars": chars_com - chars_sem,
+            "n_reviews": len(reviews),
+        }
+
+
+def carregar_leitor_segmentos(dir_artefatos: Path | None = None) -> LeitorSegmentos:
+    """Resolve ``<ARTEFATOS>/com_reviews_uteis/segmentos.parquet`` em modo somente leitura."""
+    raiz = Path(dir_artefatos) if dir_artefatos is not None else config.ARTEFATOS
+    return LeitorSegmentos(raiz / "com_reviews_uteis" / "segmentos.parquet")

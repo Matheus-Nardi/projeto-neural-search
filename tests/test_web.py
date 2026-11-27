@@ -606,3 +606,158 @@ def test_destaque_intensidade_proporcional_a_contribuicao() -> None:
 
 def test_destaque_sem_trechos_apenas_escapa() -> None:
     assert str(renderizar_destaque("a < b", [])) == "a &lt; b"
+
+
+# ---------------------------------------------------------------------------
+# T16 — aba "Comparar texto" na página do jogo
+# ---------------------------------------------------------------------------
+
+def _criar_segmentos_teste(pasta: Path) -> Path:
+    """Cria ``com_reviews_uteis/segmentos.parquet`` sintético para testes web."""
+    subdir = pasta / "com_reviews_uteis"
+    subdir.mkdir(parents=True, exist_ok=True)
+    df_seg = pd.DataFrame(
+        [
+            {
+                "parent_asin": "B0FARM0001",
+                "ordem": 1,
+                "parte": "titulo",
+                "texto": "Farm Simulator",
+                "nota": pd.NA,
+                "helpful_vote": pd.NA,
+                "timestamp": pd.NA,
+                "cortada": pd.NA,
+            },
+            {
+                "parent_asin": "B0FARM0001",
+                "ordem": 2,
+                "parte": "features",
+                "texto": "Grow crops and raise animals.",
+                "nota": pd.NA,
+                "helpful_vote": pd.NA,
+                "timestamp": pd.NA,
+                "cortada": pd.NA,
+            },
+            {
+                "parent_asin": "B0FARM0001",
+                "ordem": 3,
+                "parte": "descricao",
+                "texto": "Relaxing farm management game.",
+                "nota": pd.NA,
+                "helpful_vote": pd.NA,
+                "timestamp": pd.NA,
+                "cortada": pd.NA,
+            },
+            {
+                "parent_asin": "B0FARM0001",
+                "ordem": 4,
+                "parte": "review",
+                "texto": 'Best farm game <script>alert("xss")</script> & <img src=x onerror=alert(1)> ever.',
+                "nota": 5,
+                "helpful_vote": 14,
+                "timestamp": 1609459200000,  # 01/01/2021 UTC
+                "cortada": True,
+            },
+            # Jogo sem features e sem reviews elegíveis
+            {
+                "parent_asin": "B0RACE0001",
+                "ordem": 1,
+                "parte": "titulo",
+                "texto": "Turbo Racing",
+                "nota": pd.NA,
+                "helpful_vote": pd.NA,
+                "timestamp": pd.NA,
+                "cortada": pd.NA,
+            },
+            {
+                "parent_asin": "B0RACE0001",
+                "ordem": 2,
+                "parte": "descricao",
+                "texto": "Car racing circuit.",
+                "nota": pd.NA,
+                "helpful_vote": pd.NA,
+                "timestamp": pd.NA,
+                "cortada": pd.NA,
+            },
+        ]
+    )
+    df_seg["nota"] = df_seg["nota"].astype("Int64")
+    df_seg["helpful_vote"] = df_seg["helpful_vote"].astype("Int64")
+    df_seg["timestamp"] = df_seg["timestamp"].astype("Int64")
+    df_seg["cortada"] = df_seg["cortada"].astype("boolean")
+    df_seg.to_parquet(subdir / "segmentos.parquet", index=False)
+    return subdir / "segmentos.parquet"
+
+
+def test_comparar_texto_sem_e_com_consulta_preserva_busca_e_escapa_html(pasta_detalhes: Path) -> None:
+    _criar_segmentos_teste(pasta_detalhes)
+    app = _app_detalhes(pasta_detalhes)
+
+    with TestClient(app) as client:
+        # Aba padrão (Detalhes) com consulta mantém a explicação e exibe link para Comparar texto preservando q/metodo
+        resp_det = client.get("/jogo/B0FARM0001?q=farm&metodo=bm25")
+        assert resp_det.status_code == 200
+        assert 'id="explicacao-bm25"' in resp_det.text
+        assert "Comparar texto" in resp_det.text
+        assert 'href="/jogo/B0FARM0001?aba=comparar&amp;q=farm&amp;metodo=bm25"' in resp_det.text
+
+        # Alterna para Comparar texto preservando a busca no link de volta para Detalhes
+        resp_cmp = client.get("/jogo/B0FARM0001?aba=comparar&q=farm&metodo=bm25")
+        assert resp_cmp.status_code == 200
+        html = resp_cmp.text
+        assert 'href="/jogo/B0FARM0001?q=farm&amp;metodo=bm25"' in html
+        assert 'aria-current="page">Comparar texto</a>' in html
+        assert "Sem reviews" in html and "Com reviews" in html
+        assert "A busca da loja continua usando a versão" in html
+        assert "Título" in html and "Features" in html and "Descrição" in html
+        assert "Review #1" in html
+        assert "14 votos" in html
+        assert "01/01/2021" in html
+        assert "cortada em 500 car." in html
+        # Escape de HTML vindo de review de usuário
+        assert '<script>alert("xss")</script>' not in html
+        assert "<img src=x onerror=alert(1)>" not in html
+        assert "&lt;script&gt;alert(&#34;xss&#34;)&lt;/script&gt;" in html
+        assert "&lt;img src=x onerror=alert(1)&gt;" in html
+        # Nenhum <script> extra além de htmx
+        assert len(re.findall(r"<script\b", html)) == 1
+
+        # Também funciona sem consulta q
+        resp_sem_q = client.get("/jogo/B0FARM0001?aba=comparar")
+        assert resp_sem_q.status_code == 200
+        assert 'href="/jogo/B0FARM0001"' in resp_sem_q.text
+        assert "1 review" in resp_sem_q.text
+
+
+def test_comparar_texto_jogo_sem_reviews_e_sem_features(pasta_detalhes: Path) -> None:
+    _criar_segmentos_teste(pasta_detalhes)
+    app = _app_detalhes(pasta_detalhes)
+
+    with TestClient(app) as client:
+        resp = client.get("/jogo/B0RACE0001?aba=comparar")
+
+    assert resp.status_code == 200
+    html = resp.text
+    assert "Nenhuma review elegível do treino" in html
+    assert "0 reviews" in html
+    # Jogo sem features não gera bloco vazio de features (apenas legenda mantém a palavra Features)
+    assert 'class="seg-bloco parte-features"' not in html
+    assert 'class="seg-bloco parte-titulo"' in html
+    assert 'class="seg-bloco parte-descricao"' in html
+
+
+def test_comparar_texto_sem_arquivo_de_segmentos_mantem_loja_funcionando(pasta_detalhes: Path) -> None:
+    assert not (pasta_detalhes / "com_reviews_uteis" / "segmentos.parquet").exists()
+    app = _app_detalhes(pasta_detalhes)
+
+    with TestClient(app) as client:
+        resp_det = client.get("/jogo/B0FARM0001?q=farm&metodo=bm25")
+        resp_cmp = client.get("/jogo/B0FARM0001?aba=comparar")
+
+    assert resp_det.status_code == 200
+    assert "Comparar texto" not in resp_det.text
+    assert 'id="explicacao-bm25"' in resp_det.text
+
+    assert resp_cmp.status_code == 200
+    assert "Comparação indisponível nesta instância" in resp_cmp.text
+    assert "Voltar aos detalhes do jogo" in resp_cmp.text
