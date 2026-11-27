@@ -12,19 +12,23 @@ Sugestões do orquestrador ainda **não decididas**. Quando decidir, registrar n
 
 ## A fazer
 
+- Escopo de 27/11 (sem e com reviews; BGE-M3): levar às seções 2, 3, 5, 6 e 7, incluindo a limitação do `helpful_vote` e o prejuízo aos itens novos.
+- Italo: enviar `catalogo_com_reviews.zip` e rodar o BGE-M3 nos dois catálogos (I01).
+
 - Acabamento visual e detalhes integrados no `main` e enviados ao GitHub (26/11): conferir no navegador o efeito do mouse, os botões de método, a busca pela barra do topo e os blocos recolhidos dos detalhes.
-- Seções 3 e 5: usar os baselines ajustados (diário, "Ajuste final adotado"); citar o BM25 como variante com IDF na consulta.
+- Seção 5: usar os baselines ajustados (diário, "Ajuste final adotado").
+- Seção 3 (no Docs e em `relatorio/03-metodos.md`): revisar em dupla; fazer o fluxograma; preencher o neural e o híbrido; conferir as quebras de página das Tabelas 10 e 11.
 - Stopwords de 318 palavras removem "call" e "fire": declarar na seção 7 (ou testar uma lista com exceções, só na validação).
 
-- **Explicar no relatório e na apresentação** (pedido de Matheus, 26/11) quais campos dos metadados e das reviews são usados e para quê: a busca compara o texto da review (consulta) só com título + features + descrição do catálogo; o jogo avaliado é o gabarito; reviews não são indexadas. Incluir um exemplo real e um diagrama (seções 1, 2 e 3). Seção 1 feita (Figura 1); faltam as seções 2 e 3 e a apresentação.
+- **Explicar no relatório e na apresentação** (pedido de Matheus, 26/11) quais campos dos metadados e das reviews são usados e para quê: a busca compara o texto da review (consulta) só com título + features + descrição do catálogo; o jogo avaliado é o gabarito. Na comparação principal as reviews não são indexadas; na variante "com reviews" (27/11) entram só reviews do treino. Incluir um exemplo real e um diagrama (seções 1, 2 e 3). Seção 1 feita (Figura 1); faltam as seções 2 e 3 e a apresentação.
 
 - Seção 2 do relatório: declarar as 40/42 consultas abaixo de 100 caracteres após limpar o HTML.
-- Google Docs: atualizar o sumário; reescrever a seção 3 (parâmetros dos léxicos, popularidade, modelo neural); padronizar "reviews"/"avaliações" e a linha "Fonte"; enxugar repetições entre 1.1, 1.3, 2.1, 2.3 e 2.4.
+- Google Docs: atualizar o sumário; padronizar "reviews"/"avaliações" e a linha "Fonte"; enxugar repetições entre 1.1, 1.3, 2.1, 2.3 e 2.4.
 - Seção 7: incluir a mudança nas notas, o pré-treino do BLaIR (`sample_pretraining_data.py`), o efeito da popularidade e o ruído do catálogo (itens retirados da antiga 3.11 do Docs).
 - Revisar o rascunho da seção 1 (`relatorio/01-caso-de-uso.md`) e fechar os itens [PENDENTE]: limite de latência e modelo neural.
 - Italo: enviar `artefatos/sem_cola/consultas_val_sem_cola.parquet` para medir o neural sem o título; levar a T09 às seções 5 e 7.
 - Declarar na seção 7 a limitação dos itens que não são jogos (rascunho: o catálogo usa a categoria "Games" do dataset, que tem erros; os itens foram sinalizados por regra incompleta e não removidos).
-- Refazer as capturas em `figuras/web/` (ainda mostram o nome antigo e o motor falso).
+- Google Docs: inserir à mão as Figuras 7 a 9 (`figuras/web/`) nos marcadores da 3.6; refazer as capturas quando o neural e o híbrido entrarem na tela.
 - Italo: conferir se aceitou o convite e recebeu o recado sobre a I01 (arquivos enviados em 26/11; coluna `id` nos `_ids.parquet`).
 - Confirmar com a professora se a demo conta para a nota.
 

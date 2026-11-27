@@ -323,3 +323,32 @@ Fonte: documento "Amazontins - Projeto A2" (antigo Documento de Escopo).
 
 - Vi erros e contradições no documento: pares repetidos descritos como não tratados, teste sem a data de corte nas tabelas, catálogo tratado como só de jogos e justificativa trocada para o ajuste na validação.
   → **Decidimos** (Matheus) corrigir, remover a antiga 3.11 e reunir as antigas seções 2, 3 e 4 em "2 Dados, definição de relevância e divisão temporal" (2.1 a 2.7); a antiga 5 virou a 3, com o modelo neural [PENDENTE]. As tabelas e figuras da exploração foram mantidas. *(seções 2, 3)*
+
+## 2026-11-26 — Rascunho da seção 3
+
+Fonte: `docs/notas/tuning_*.csv`, `artefatos/` e código em `src/busca/`.
+
+- Vi que o texto dos jogos tem mediana de **141 palavras**, com **34,7%** acima de 200 e **12,8%** acima de 400; as consultas de validação têm mediana de **41 palavras** (contagem por espaços, não por *tokens*).
+  → **Precisamos** que o Italo informe o limite de *tokens* e o tratamento de textos longos. *(seções 3, 7)*
+- Vi que **43.009 de 46.533** jogos têm avaliação no treino; os outros 3.524 ficam no fim da lista de popularidade. *(seções 3, 5)*
+- Vi que BM25 e TF-IDF devolvem menos de 100 jogos em **6 das 14.595** consultas de validação. *(seção 3)*
+- Escrito o rascunho em `relatorio/03-metodos.md`, com modelo neural e híbrido marcados como [PENDENTE]. Enviado ao Google Docs ("Amazontins - Projeto A2") como seção 3, com Quadros 3 e 4 e Tabelas 10 e 11, no lugar dos três parágrafos anteriores.
+- Vi, na busca web, os dados das quatro referências novas (autores, DOI, páginas) e que a versão atual do artigo do BGE-M3 se chama "M3-Embedding: Multi-Linguality...". → Referências atualizadas, com acesso em 26/11. *(seção 3)*
+  → **Precisamos** revisar o texto em dupla, fazer o fluxograma e preencher o modelo neural e o híbrido. *(seção 3)*
+
+## 2026-11-26 — Seção 3.6 (demo) e capturas
+
+- Vi que as capturas em `figuras/web/` mostravam o nome antigo. → Refeitas com a demo atual (consulta *farming game with co-op multiplayer*, BM25). Escrita a 3.6 em `relatorio/03-metodos.md` e no Google Docs, como Figuras 7 a 9. *(seção 3)*
+- Vi, no 3º resultado dessa consulta, a pontuação formada por *farming* (96%), *multiplayer* (cerca de 4%) e *game* (próximo de zero).
+  → Serve de exemplo do peso de termos raros no BM25; é um único caso. *(seções 3, 6)*
+- O conector do Docs não insere imagens locais. → **Precisamos** inserir as três figuras à mão nos marcadores amarelos. *(seção 3)*
+
+## 27/11 — Reviews no texto do item
+
+- Vimos, ao discutir em dupla, que a review é usada só como consulta e que descrição e review têm vocabulários diferentes (hipótese não testada). → **Decidimos** testar uma variante com título + *features* + descrição + até 10 reviews recentes do **treino** (100 caracteres ou mais), primeiro em TF-IDF e BM25, só na validação e com os parâmetros atuais. Reviews de validação e teste ficam fora (vazamento). É um experimento offline, **não** um teste A/B. *(seções 2, 3, 5, 7)*
+- *(T15, `python -m src.dados.gerar_com_reviews` e `python -m src.avaliacao.com_reviews`; detalhes em `notas/T15.md`)* Vimos que, na validação e sem retunar, as reviews do treino elevam o Recall@100 do BM25 de **0,381 para 0,447** e o do TF-IDF de **0,360 para 0,424** (NDCG@10: 0,132 → 0,164 e 0,099 → 0,126). Em itens conhecidos o BM25 sobe de 0,353 para 0,468; em itens novos cai de 0,428 para 0,410. A novidade cai e a latência média do BM25 vai de 1,2 para 2,2 ms. → **Precisamos decidir** se a versão com reviews fica como resultado extra ou passa a ser adotada; itens novos são 52% das consultas de teste (36,9% na validação), o que tende a reduzir o ganho no teste. *(seções 3, 5, 6, 7)*
+- *(conferência no arquivo bruto)* Vimos no Fallout 4 (Xbox One) 6.952 reviews no treino, 3.331 com 100 caracteres ou mais; entre as 10 mais recentes há texto sobre entrega, código de DLC e troca de produto. → **Decidimos** trocar a seleção para as **10 mais votadas** (`helpful_vote`), completando com as recentes. *(seções 2, 7)*
+- *(medição em 27/11, 4 caracteres por token estimados)* Vimos que 47% das 849.526 reviews elegíveis têm voto e que as votadas são mais longas (mediana 494 contra 207 caracteres). Com 10 mais votadas inteiras, 17,9% dos jogos passariam de 2.048 tokens; com teto de 500 caracteres por review, 4,5%. → **Decidimos** teto de 500 caracteres, limite de 2.048 tokens no BGE-M3 e o mesmo texto para todos os métodos. Limitação: `helpful_vote` inclui votos dados depois do período de treino. *(seções 2, 3, 7)*
+- **Decidimos** (dupla) o escopo: TF-IDF, BM25 e BGE-M3, cada um sem e com reviews. *(seções 3, 5)*
+- *(T15b, `python -m src.dados.gerar_com_reviews` e `python -m src.avaliacao.com_reviews`; `notas/T15.md`)* Vimos, na validação, com as 10 mais votadas (teto de 500 caracteres): Recall@100 do BM25 de **0,381 para 0,449** e do TF-IDF de **0,360 para 0,428** (NDCG@10: 0,132 → 0,166 e 0,099 → 0,130). Em itens conhecidos o BM25 sobe de 0,353 para 0,471; em itens novos cai de 0,428 para 0,411. Contra as 10 recentes inteiras, o ganho geral é pouco maior (BM25 0,447 → 0,449; diferença não testada com IC). Recall@100 e NDCG@10 recalculados pela coordenação a partir dos resultados. → Catálogo em `artefatos/com_reviews_uteis/` (SHA-256 `5e9109b2…`) segue para o BGE-M3. *(seções 3, 5, 6, 7)*
+

@@ -37,6 +37,7 @@ Status: ⬜ a fazer · 🟦 em andamento · ✅ integrada · ⛔ bloqueada. Só 
 | T12 | Docker: web e Qdrant | T04 (neural: T06) | 3 | 30/11 | agente | ⬜ |
 | T13 | Marcar itens suspeitos no catálogo | T02, T04 | 2 | 29/11 | agente | ✅ |
 | T14 | Web: detalhes do jogo e explicação TF-IDF/BM25 | T02, T04 | 2 | 29/11 | agente | ✅ |
+| T15 | Reviews do treino no texto do item (TF-IDF e BM25, validação) | T02, T03 | 2 | 27/11 | agente | ✅ |
 | D01 | Seções 1 e 7 | — | 1 | 29/11 | agente + Matheus | ⬜ |
 | D02 | Fluxogramas | T00 | 2 | 01/12 | agente | ⬜ |
 | D03 | Seções 2 a 6 e 8 | T11, T05 | 4 | 02/12 | agente + dupla | ⬜ |
@@ -125,7 +126,7 @@ Ondas: tarefas da mesma onda rodam em paralelo, cada uma em seu *worktree*. A on
 
 ## I01 — Entregas do Italo
 
-Gerar embeddings a partir de `catalogo.parquet` e das consultas; entregar `vetores/` e `resultados/{modelo}_{split}.parquet` nos esquemas acima; informar modelo, versão, limite de *tokens*, parâmetros, hardware e tempo; enviar o código da consulta.
+Modelo único: **BGE-M3**, só o vetor denso, normalizado, `max_seq_length = 2048`. Vetorizar as consultas e os **dois** catálogos: `artefatos/catalogo.parquet` (sem reviews) e `artefatos/com_reviews_uteis/catalogo.parquet` (com reviews; enviar por fora do Git). Busca **exata** (top 100). Entregar `vetores/` e `resultados/{bge,bge_reviews}_{split}.parquet` nos esquemas acima (com reviews, só validação); informar versão, parâmetros, hardware e tempo; enviar o código da consulta. Conferir a contagem de textos cortados com o tokenizador real.
 
 ## T06 — Importar o motor neural
 
@@ -207,6 +208,12 @@ Roteiro da apresentação, demo ensaiada com consultas escolhidas e capturas de 
 | E01 | *Reranker* sobre o top 100 (máquina do Italo), com ganho e latência |
 | E02 | Consultas reescritas por LLM em algumas centenas de reviews |
 | E03 | "Por que este resultado?" na tela de busca |
+
+## T15 — Reviews do treino no texto do item
+
+**Escreve:** `src/dados/gerar_com_reviews.py`, `src/avaliacao/com_reviews.py`, `tests/test_com_reviews.py`, `docs/notas/T15.md`.
+**Fazer:** variante do catálogo com até 10 reviews do **treino** mais votadas (`helpful_vote`; 100 caracteres ou mais, todas as notas, até 500 caracteres cada) após título, *features* e descrição; comparar TF-IDF e BM25 com e sem reviews na validação, com os parâmetros atuais. Saídas só em `artefatos/com_reviews_uteis/` (a primeira versão, com as 10 recentes, fica em `com_reviews/`); o catálogo principal não muda.
+**Pronto quando:** testes contra vazamento passam e a nota traz a comparação pareada por segmento e o custo (índice e latência).
 
 ## Modelo de instrução para o agente
 

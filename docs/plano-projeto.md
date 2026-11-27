@@ -102,6 +102,11 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 
 - **Feito (26/11):** T09, modo "sem cola" na validação (nas 456 consultas que citam o título, Recall@100 do BM25 cai de 0,888 para 0,386; na validação inteira, de 0,381 para 0,365).
 
+- **Feito (26/11):** rascunho da seção 3 (`relatorio/03-metodos.md`), enviado ao Google Docs; fluxograma, neural e híbrido pendentes.
+- **Feito (26/11):** seção 3.6 (demo) no texto local e no Google Docs, com capturas novas.
+- **Decidido (27/11):** escopo da comparação: TF-IDF, BM25 e **BGE-M3** (denso, único modelo neural, limite de 2.048 tokens), cada um **sem** e **com** reviews do treino (10 mais votadas por jogo, até 500 caracteres cada). MiniLM e BLaIR saem do plano principal (MiniLM como reserva se o BGE-M3 não rodar até 28/11).
+- **Feito (27/11):** T15, catálogo com as reviews mais votadas (`artefatos/com_reviews_uteis/`) e TF-IDF e BM25 na validação (Recall@100: BM25 0,449; TF-IDF 0,428). Branch integrado no `main`. **Falta:** enviar o catálogo ao Italo.
+
 ## Pendências
 
 Sugestões aguardando avaliação e próximas tarefas: [`pendencias.md`](pendencias.md).
