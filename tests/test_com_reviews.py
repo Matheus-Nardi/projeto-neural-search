@@ -1,4 +1,4 @@
-"""Testes da T15 (catálogo aumentado com reviews do treino e avaliação na validação).
+"""Testes da T15 / T15b (catálogo aumentado com reviews do treino e avaliação).
 
 Usa apenas dados sintéticos pequenos em diretórios temporários (nunca escreve
 em ``config.ARTEFATOS`` nem altera ``config.RAW``).
@@ -22,7 +22,7 @@ from src.avaliacao.com_reviews import (
 from src.busca.gerar_resultados import gerar_resultados
 from src.contratos import validar_parquet
 from src.dados.gerar import gerar_arquivos_base
-from src.dados.gerar_com_reviews import gerar_catalogo_com_reviews
+from src.dados.gerar_com_reviews import cortar_texto, gerar_catalogo_com_reviews
 
 
 def _escrever_jsonl(caminho: Path, registros: list[dict]) -> None:
@@ -54,8 +54,153 @@ def _criar_meta_jogos(asins: list[str]) -> list[dict]:
     ]
 
 
-def test_regras_de_dados_gerar_com_reviews(tmp_path: Path) -> None:
-    """Cobre isolamento temporal, dedup, corte 100 chars, notas, cap/ordem e jogo sem review."""
+@pytest.mark.parametrize(
+    ("texto", "limite", "esperado", "cortado"),
+    [
+        # Abaixo e exatamente no limite -> não corta
+        ("hello world", 20, "hello world", False),
+        ("hello world", 11, "hello world", False),
+        # Sem teto (None ou 0) -> não corta
+        ("hello world extra", None, "hello world extra", False),
+        ("hello world extra", 0, "hello world extra", False),
+        # Corte no meio da palavra recua até o último espaço
+        ("alpha beta gamma delta", 14, "alpha beta", True),
+        # Limite exatamente antes do espaço mantém a palavra inteira
+        ("alpha beta gamma", 10, "alpha beta", True),
+        # Texto sem espaço algum corta no limite exato
+        ("abcdefghij", 5, "abcde", True),
+    ],
+)
+def test_cortar_texto_respeita_teto_e_palavra(
+    texto: str, limite: int | None, esperado: str, cortado: bool
+) -> None:
+    res, flag = cortar_texto(texto, limite)
+    assert res == esperado
+    assert flag is cortado
+    if limite and limite > 0:
+        assert len(res) <= limite
+
+
+def test_ordenacao_uteis_desempate_e_teto_500(tmp_path: Path) -> None:
+    """Cobre ordenação por helpful_vote DESC, timestamp DESC, desempate e teto pós-HTML."""
+    raw_dir = tmp_path / "raw"
+    art_dir = tmp_path / "artefatos"
+    raw_dir.mkdir()
+
+    ts_treino = config.TS_FIM_TREINO - 20_000
+    ts_val = config.TS_FIM_TREINO
+
+    _escrever_jsonl(raw_dir / "meta_Video_Games.jsonl", _criar_meta_jogos(["J1", "J2"]))
+
+    # Review longa (> 600 chars pós-HTML) terminando com marcador que será cortado no teto de 500
+    corpo_longo = (
+        "<p>VOTADA_LONGA</p> "
+        + " ".join(f"palavra{i:03d}" for i in range(70))
+        + " MARCADOR_APOS_TETO"
+    )
+    assert len(corpo_longo) > 600
+
+    reviews = [
+        # 1ª escolhida: mais votada (10 votos), mesmo antiga -> vai ser cortada no teto 500
+        {
+            "user_id": "u1", "parent_asin": "J1", "asin": "A1", "rating": 5.0,
+            "timestamp": ts_treino - 9000, "helpful_vote": 10,
+            "text": corpo_longo,
+        },
+        # Empate em 5 votos -> vence a mais recente (ts -2000 antes de ts -5000)
+        {
+            "user_id": "u2", "parent_asin": "J1", "asin": "A1", "rating": 4.0,
+            "timestamp": ts_treino - 5000, "helpful_vote": 5,
+            "text": _review_longa("VOTO5_ANTIGA"),
+        },
+        {
+            "user_id": "u3", "parent_asin": "J1", "asin": "A1", "rating": 2.0,
+            "timestamp": ts_treino - 2000, "helpful_vote": 5,
+            "text": _review_longa("VOTO5_RECENTE"),
+        },
+        # Sem voto (0): completam as vagas pelas mais recentes; empate em ts -> user_id ASC
+        {
+            "user_id": "u_b", "parent_asin": "J1", "asin": "A1", "rating": 1.0,
+            "timestamp": ts_treino - 100, "helpful_vote": 0,
+            "text": _review_longa("SEMVOTO_UB"),
+        },
+        {
+            "user_id": "u_a", "parent_asin": "J1", "asin": "A1", "rating": 3.0,
+            "timestamp": ts_treino - 100, "helpful_vote": 0,
+            "text": _review_longa("SEMVOTO_UA"),
+        },
+        # Sem voto mais antiga -> fica fora do limite max_reviews=4
+        {
+            "user_id": "u_antiga", "parent_asin": "J1", "asin": "A1", "rating": 5.0,
+            "timestamp": ts_treino - 300, "helpful_vote": 0,
+            "text": _review_longa("SEMVOTO_FORA"),
+        },
+        # Review de validação com muitos votos -> NUNCA pode entrar
+        {
+            "user_id": "u_val", "parent_asin": "J1", "asin": "A1", "rating": 5.0,
+            "timestamp": ts_val, "helpful_vote": 9999,
+            "text": _review_longa("VAZAMENTO_VAL_VOTADA"),
+        },
+        # J2 sem reviews de treino -> permanece inalterado
+        {
+            "user_id": "u_j2", "parent_asin": "J2", "asin": "A2", "rating": 5.0,
+            "timestamp": ts_val + 1000, "helpful_vote": 50,
+            "text": _review_longa("VAZAMENTO_J2"),
+        },
+    ]
+    _escrever_jsonl(raw_dir / "Video_Games.jsonl", reviews)
+    gerar_arquivos_base(dir_raw=raw_dir, dir_saida=art_dir, memory_limit="1GB")
+
+    cat_orig = validar_parquet(art_dir / "catalogo.parquet", "catalogo")
+    # Padrão de saída da T15b: <art_dir>/com_reviews_uteis
+    caminho, resumo = gerar_catalogo_com_reviews(
+        dir_raw=raw_dir,
+        dir_artefatos=art_dir,
+        max_reviews=4,
+        memory_limit="1GB",
+    )
+
+    assert caminho == (art_dir / "com_reviews_uteis" / "catalogo.parquet").resolve()
+    assert resumo["sha256_catalogo"] == hashlib.sha256(caminho.read_bytes()).hexdigest()
+    assert resumo["parametros"]["ordenacao"] == "uteis"
+    assert resumo["parametros"]["max_chars"] == 500
+    assert resumo["contagens"]["reviews_selecionadas"] == 4
+    assert resumo["contagens"]["reviews_selecionadas_com_voto"] == 3
+    assert resumo["contagens"]["reviews_selecionadas_sem_voto"] == 1
+    assert resumo["contagens"]["reviews_cortadas_teto"] == 1
+    assert resumo["contagens"]["treino_bate_com_catalogo"] is True
+    assert resumo["temporal"]["maior_ts_menor_que_ts_fim_treino"] is True
+
+    cat_aum = validar_parquet(caminho, "catalogo")
+    orig_por_asin = dict(zip(cat_orig["parent_asin"], cat_orig["texto"]))
+    aum_por_asin = dict(zip(cat_aum["parent_asin"], cat_aum["texto"]))
+
+    t_j1 = aum_por_asin["J1"]
+    assert t_j1.startswith(orig_por_asin["J1"] + " ")
+    # Ordem exata: VOTADA_LONGA (10) -> VOTO5_RECENTE (5, -2000) -> VOTO5_ANTIGA (5, -5000) -> SEMVOTO_UA (0, -100, u_a)
+    pos_1 = t_j1.index("VOTADA_LONGA")
+    pos_2 = t_j1.index("VOTO5_RECENTE")
+    pos_3 = t_j1.index("VOTO5_ANTIGA")
+    pos_4 = t_j1.index("SEMVOTO_UA")
+    assert pos_1 < pos_2 < pos_3 < pos_4
+    assert "SEMVOTO_UB" not in t_j1
+    assert "SEMVOTO_FORA" not in t_j1
+    assert "VAZAMENTO_VAL_VOTADA" not in t_j1
+
+    # Confere que a 1ª review foi cortada no teto de 500 sem partir palavra nem incluir o fim
+    assert "MARCADOR_APOS_TETO" not in t_j1
+    assert "<p>" not in t_j1
+    trecho_rev1 = t_j1[pos_1 : pos_2 - 1]
+    assert len(trecho_rev1) <= 500
+    assert trecho_rev1.split()[-1].startswith("palavra")
+    assert len(trecho_rev1.split()[-1]) == len("palavra000")  # palavra inteira, não partida
+
+    # J2 permanece inalterado
+    assert aum_por_asin["J2"] == orig_por_asin["J2"]
+
+
+def test_regras_de_dados_gerar_com_reviews_modo_recentes(tmp_path: Path) -> None:
+    """Cobre modo 'recentes' sem teto: isolamento temporal, dedup, corte 100 chars e jogo sem review."""
     raw_dir = tmp_path / "raw"
     art_dir = tmp_path / "artefatos"
     raw_dir.mkdir()
@@ -64,10 +209,6 @@ def test_regras_de_dados_gerar_com_reviews(tmp_path: Path) -> None:
     ts_val = config.TS_FIM_TREINO  # exatamente na fronteira -> validação, NUNCA entra
     ts_test = config.TS_FIM_VAL + 5_000
 
-    # J1: testa limite (max_reviews=2), ordem mais recente, helpful_vote ignorado, HTML, todas as notas
-    # J2: testa dedup (duplicata no treino + duplicata entre treino/val), corte 99 vs 100 chars, HTML >100 -> <100
-    # J3: jogo sem review elegível (só review curta <100 chars no treino) -> inalterado
-    # J4: jogo sem nenhuma review no treino (só validação/teste) -> inalterado
     _escrever_jsonl(raw_dir / "meta_Video_Games.jsonl", _criar_meta_jogos(["J1", "J2", "J3", "J4"]))
 
     rev_curta_99 = "x" * 99
@@ -82,20 +223,18 @@ def test_regras_de_dados_gerar_com_reviews(tmp_path: Path) -> None:
     rev_duplicada = _review_longa("DUPLICADA_TREINO")
 
     reviews = [
-        # --- J1: 4 reviews de treino elegíveis (notas 1, 2, 3, 5) + 1 de val + 1 de teste ---
-        # Mais antiga com helpful_vote altíssimo -> NÃO deve vencer as mais recentes
+        # --- J1: 4 reviews de treino elegíveis + 1 de val + 1 de teste ---
+        # Mais antiga com helpful_vote altíssimo -> no modo 'recentes' NÃO vence as mais recentes
         {
             "user_id": "u1", "parent_asin": "J1", "asin": "A1", "rating": 5.0,
             "timestamp": ts_treino - 4000, "helpful_vote": 9999,
             "text": _review_longa("ANTIGA_HELPFUL"),
         },
-        # Segunda mais antiga (nota 3)
         {
             "user_id": "u2", "parent_asin": "J1", "asin": "A1", "rating": 3.0,
             "timestamp": ts_treino - 3000, "helpful_vote": 500,
             "text": _review_longa("SEGUNDA_ANTIGA"),
         },
-        # Empate de timestamp mais recente entre u_b e u_a -> desempate por user_id ASC (u_a primeiro)
         {
             "user_id": "u_b", "parent_asin": "J1", "asin": "A1", "rating": 1.0,
             "timestamp": ts_treino - 1000, "helpful_vote": 0,
@@ -106,7 +245,6 @@ def test_regras_de_dados_gerar_com_reviews(tmp_path: Path) -> None:
             "timestamp": ts_treino - 1000, "helpful_vote": 0,
             "text": "<p>RECENTE_UA_NOTA2</p> " + _review_longa("CORPO_UA"),
         },
-        # Validação (fronteira exata == TS_FIM_TREINO) e Teste -> NUNCA podem entrar
         {
             "user_id": "u_val", "parent_asin": "J1", "asin": "A1", "rating": 5.0,
             "timestamp": ts_val, "helpful_vote": 100,
@@ -122,27 +260,22 @@ def test_regras_de_dados_gerar_com_reviews(tmp_path: Path) -> None:
             "user_id": "u_dup", "parent_asin": "J2", "asin": "A2", "rating": 4.0,
             "timestamp": ts_treino - 5000, "text": rev_duplicada,
         },
-        # Cópia mais recente no treino (deve ser removida na dedup -> não entra duas vezes)
         {
             "user_id": "u_dup", "parent_asin": "J2", "asin": "A2", "rating": 5.0,
             "timestamp": ts_treino - 100, "text": rev_duplicada,
         },
-        # Cópia na validação (dedup mantém a do treino)
         {
             "user_id": "u_dup", "parent_asin": "J2", "asin": "A2", "rating": 5.0,
             "timestamp": ts_val + 100, "text": rev_duplicada,
         },
-        # Mesmo usuário e jogo, texto diferente -> fica
         {
             "user_id": "u_dup", "parent_asin": "J2", "asin": "A2", "rating": 1.0,
             "timestamp": ts_treino - 2000, "text": rev_exata_100,
         },
-        # 99 chars -> rejeitada
         {
             "user_id": "u_curta", "parent_asin": "J2", "asin": "A2", "rating": 5.0,
             "timestamp": ts_treino - 50, "text": rev_curta_99,
         },
-        # >= 100 chars no original com HTML -> entra e é limpa
         {
             "user_id": "u_html", "parent_asin": "J2", "asin": "A2", "rating": 2.0,
             "timestamp": ts_treino - 1500, "text": rev_html_longa,
@@ -164,29 +297,29 @@ def test_regras_de_dados_gerar_com_reviews(tmp_path: Path) -> None:
         },
     ]
     _escrever_jsonl(raw_dir / "Video_Games.jsonl", reviews)
-
-    # Gera arquivos base pela T01 oficial para garantir mesma referência de n_reviews_treino
     gerar_arquivos_base(dir_raw=raw_dir, dir_saida=art_dir, memory_limit="1GB")
 
     cat_orig = validar_parquet(art_dir / "catalogo.parquet", "catalogo")
+    dir_rec = art_dir / "com_reviews"
     caminho, resumo = gerar_catalogo_com_reviews(
         dir_raw=raw_dir,
         dir_artefatos=art_dir,
+        dir_saida=dir_rec,
+        ordenacao="recentes",
         max_reviews=2,
+        max_chars=0,
         memory_limit="1GB",
     )
 
-    assert caminho == (art_dir / "com_reviews" / "catalogo.parquet").resolve()
+    assert caminho == (dir_rec / "catalogo.parquet").resolve()
     cat_aum = validar_parquet(caminho, "catalogo")
 
-    # Demais colunas não mudam
     cols_outras = [c for c in cat_orig.columns if c != "texto"]
     assert cat_orig[cols_outras].equals(cat_aum[cols_outras])
 
     orig_por_asin = dict(zip(cat_orig["parent_asin"], cat_orig["texto"]))
     aum_por_asin = dict(zip(cat_aum["parent_asin"], cat_aum["texto"]))
 
-    # J1: só as 2 mais recentes (u_a depois u_b pelo desempate), sem HTML, sem val/test, sem antiga helpful
     t_j1 = aum_por_asin["J1"]
     assert t_j1.startswith(orig_por_asin["J1"] + " ")
     assert "RECENTE_UA_NOTA2" in t_j1
@@ -194,38 +327,29 @@ def test_regras_de_dados_gerar_com_reviews(tmp_path: Path) -> None:
     assert t_j1.index("RECENTE_UA_NOTA2") < t_j1.index("RECENTE_UB_NOTA1")
     assert "<b>" not in t_j1 and "<p>" not in t_j1
     assert "ANTIGA_HELPFUL" not in t_j1
-    assert "SEGUNDA_ANTIGA" not in t_j1
     assert "VAZAMENTO_VAL_J1" not in t_j1
     assert "VAZAMENTO_TEST_J1" not in t_j1
 
-    # J2: com max_reviews=2, as 2 mais recentes pós-dedup são rev_html_longa (-1500) e rev_exata_100 (-2000).
-    # A duplicada manteve timestamp -5000 (NÃO -100!) e por isso fica fora do top 2; 99 chars foi rejeitada.
     t_j2 = aum_por_asin["J2"]
     assert "HTMLVALIDA" in t_j2 and "<div>" not in t_j2
     assert "EXATA100" in t_j2
     assert "DUPLICADA_TREINO" not in t_j2
     assert rev_curta_99 not in t_j2
 
-    # J3 e J4: sem review elegível no treino -> texto exatamente igual ao original
     assert aum_por_asin["J3"] == orig_por_asin["J3"]
     assert aum_por_asin["J4"] == orig_por_asin["J4"]
-    assert "VAZAMENTO_VAL_J4" not in aum_por_asin["J4"]
-
-    # Conferências obrigatórias no resumo da geração
     assert resumo["contagens"]["treino_bate_com_catalogo"] is True
-    assert resumo["temporal"]["maior_ts_menor_que_ts_fim_treino"] is True
-    assert resumo["temporal"]["maior_timestamp_indexado"] < config.TS_FIM_TREINO
-    assert resumo["jogos"]["jogos_com_reviews"] == 2
-    assert resumo["jogos"]["jogos_sem_reviews"] == 2
+    assert resumo["contagens"]["reviews_cortadas_teto"] == 0
     assert resumo["jogos"]["distribuicao_reviews_por_jogo"] == {"0": 2, "1": 0, "2": 2}
 
     # Conferência com max_reviews=10 em J2: duplicada entra exatamente 1 vez (não 2)
-    dir_max10 = tmp_path / "out_max10"
     caminho10, _ = gerar_catalogo_com_reviews(
         dir_raw=raw_dir,
         dir_artefatos=art_dir,
-        dir_saida=dir_max10,
+        dir_saida=tmp_path / "out_max10",
+        ordenacao="recentes",
         max_reviews=10,
+        max_chars=0,
         memory_limit="1GB",
     )
     cat10 = validar_parquet(caminho10, "catalogo")
@@ -275,7 +399,7 @@ def test_verificar_consultas_contidas_detecta_vazamento() -> None:
 
 
 def test_executar_experimento_com_reviews_fluxo_completo(tmp_path: Path) -> None:
-    """Fluxo ponta a ponta: só validação, nada fora de com_reviews/ alterado e ganho mensurável."""
+    """Fluxo ponta a ponta em com_reviews_uteis/ sem alterar arquivos base nem com_reviews/."""
     raw_dir = tmp_path / "raw"
     art_dir = tmp_path / "artefatos"
     raw_dir.mkdir()
@@ -325,13 +449,10 @@ def test_executar_experimento_com_reviews_fluxo_completo(tmp_path: Path) -> None
         ],
     )
 
-    # A review de treino de J1 menciona jargão dos jogadores ("soulslike bonfire parry") que não está na descrição.
-    # Na validação, outro usuário pergunta sobre "soulslike bonfire parry" para J1 -> com reviews passa a achar J1!
-    # J4 não tem reviews no treino (item_novo).
     reviews = [
         {
             "user_id": "tr_1", "parent_asin": "J1", "asin": "A1", "rating": 5.0,
-            "timestamp": ts_treino,
+            "timestamp": ts_treino, "helpful_vote": 12,
             "text": (
                 "Incredible soulslike bonfire parry bossfight mechanics with brutal stamina "
                 "management and rewarding dungeon shortcuts throughout the entire campaign."
@@ -339,7 +460,7 @@ def test_executar_experimento_com_reviews_fluxo_completo(tmp_path: Path) -> None
         },
         {
             "user_id": "tr_2", "parent_asin": "J2", "asin": "A2", "rating": 4.0,
-            "timestamp": ts_treino + 100,
+            "timestamp": ts_treino + 100, "helpful_vote": 3,
             "text": (
                 "Super smooth turbo drift circuits and splitscreen multiplayer championship "
                 "modes that keep weekend sessions exciting for hours on end."
@@ -347,7 +468,7 @@ def test_executar_experimento_com_reviews_fluxo_completo(tmp_path: Path) -> None
         },
         {
             "user_id": "tr_3", "parent_asin": "J3", "asin": "A3", "rating": 5.0,
-            "timestamp": ts_treino + 200,
+            "timestamp": ts_treino + 200, "helpful_vote": 0,
             "text": (
                 "Relaxing cozy harvesting crops livestock village economy management without "
                 "any stressful timers or combat interruptions at all."
@@ -356,7 +477,7 @@ def test_executar_experimento_com_reviews_fluxo_completo(tmp_path: Path) -> None
         # Consultas de validação (nota >= 4, len >= 100)
         {
             "user_id": "va_1", "parent_asin": "J1", "asin": "A1", "rating": 5.0,
-            "timestamp": ts_val,
+            "timestamp": ts_val, "helpful_vote": 0,
             "text": (
                 "Best soulslike bonfire parry bossfight challenge I played recently, brutal "
                 "stamina control and clever dungeon shortcuts kept me hooked."
@@ -364,7 +485,7 @@ def test_executar_experimento_com_reviews_fluxo_completo(tmp_path: Path) -> None
         },
         {
             "user_id": "va_2", "parent_asin": "J2", "asin": "A2", "rating": 5.0,
-            "timestamp": ts_val + 1000,
+            "timestamp": ts_val + 1000, "helpful_vote": 0,
             "text": (
                 "Orbital Runners has great arcade racing tracks, responsive handling and "
                 "awesome futuristic speed sensations in every single lap."
@@ -372,7 +493,7 @@ def test_executar_experimento_com_reviews_fluxo_completo(tmp_path: Path) -> None
         },
         {
             "user_id": "va_3", "parent_asin": "J4", "asin": "A4", "rating": 5.0,
-            "timestamp": ts_val + 2000,
+            "timestamp": ts_val + 2000, "helpful_vote": 0,
             "text": (
                 "Brilliant tactical frozen expedition strategy with deep hex grid battles "
                 "and tough winter logistics on every mission."
@@ -382,12 +503,17 @@ def test_executar_experimento_com_reviews_fluxo_completo(tmp_path: Path) -> None
     _escrever_jsonl(raw_dir / "Video_Games.jsonl", reviews)
 
     gerar_arquivos_base(dir_raw=raw_dir, dir_saida=art_dir, memory_limit="1GB")
-    # Remove consultas_test.parquet para garantir que T15 nunca lê o teste
+    # Remove consultas_test.parquet para garantir que T15b nunca lê o teste
     (art_dir / "consultas_test.parquet").unlink()
 
     for m in ("tfidf", "bm25"):
         gerar_resultados(m, "val", dir_artefatos=art_dir, k=4)
     avaliar_split("val", dir_artefatos=art_dir, ks=(5, 10, 20, 100), n_bootstrap=30, seed=42)
+
+    # Marca sentinela na pasta anterior com_reviews/ para garantir que não é sobrescrita
+    sentinela_antiga = art_dir / "com_reviews" / "registro_antigo.txt"
+    sentinela_antiga.parent.mkdir(parents=True, exist_ok=True)
+    sentinela_antiga.write_text("nao alterar", encoding="utf-8")
 
     originais = [
         art_dir / "catalogo.parquet",
@@ -396,13 +522,13 @@ def test_executar_experimento_com_reviews_fluxo_completo(tmp_path: Path) -> None
         art_dir / "metricas.parquet",
         art_dir / "resultados" / "tfidf_val.parquet",
         art_dir / "resultados" / "bm25_val.parquet",
+        sentinela_antiga,
     ]
     hashes = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in originais}
 
     gerar_catalogo_com_reviews(
         dir_raw=raw_dir,
         dir_artefatos=art_dir,
-        max_reviews=10,
         memory_limit="1GB",
     )
     resumo = executar_experimento_com_reviews(
@@ -414,11 +540,15 @@ def test_executar_experimento_com_reviews_fluxo_completo(tmp_path: Path) -> None
         seed=42,
     )
 
-    # Nada fora de com_reviews/ foi alterado
+    # Nada fora de com_reviews_uteis/ foi alterado (inclusive com_reviews/)
     for p, h in hashes.items():
         assert hashlib.sha256(p.read_bytes()).hexdigest() == h
 
-    # Conferências obrigatórias passam
+    dir_uteis = art_dir / "com_reviews_uteis"
+    assert resumo["sha256_catalogo"] == hashlib.sha256(
+        (dir_uteis / "catalogo.parquet").read_bytes()
+    ).hexdigest()
+
     cv = resumo["conferencias_vazamento"]
     assert cv["colunas_catalogo_inalteradas"] is True
     assert cv["temporal"]["isolamento_temporal_ok"] is True
@@ -428,20 +558,18 @@ def test_executar_experimento_com_reviews_fluxo_completo(tmp_path: Path) -> None
     assert cv["cobertura_consultas_por_segmento"]["item_novo"]["alvo_com_review_indexada"] == 0
     assert cv["cobertura_consultas_por_segmento"]["item_conhecido"]["alvo_com_review_indexada"] == 2
 
-    # Conferência do "sem reviews" reproduz exatamente os oficiais
     for m in ("tfidf", "bm25"):
         conf = resumo["conferencia_sem_reviews"][m]
         assert conf["ranking_identico"] is True
         assert conf["max_diff_score"] == pytest.approx(0.0)
         assert conf["metricas_batem_oficial"] is True
 
-    # Com reviews deve recuperar J1 (antes não achava pelos termos da review)
-    df_comp = pd.read_parquet(art_dir / "com_reviews" / "comparacao.parquet")
-    assert (art_dir / "com_reviews" / "comparacao.csv").exists()
-    assert (art_dir / "com_reviews" / "resumo.json").exists()
-    assert len(df_comp) == 2 * 5 * 4  # 2 motores x 5 segmentos x 4 métricas
+    df_comp = pd.read_parquet(dir_uteis / "comparacao.parquet")
+    assert (dir_uteis / "comparacao.csv").exists()
+    assert (dir_uteis / "resumo.json").exists()
+    assert len(df_comp) == 2 * 5 * 4
     for m in ("tfidf", "bm25"):
-        validar_parquet(art_dir / "com_reviews" / "resultados" / f"{m}_val.parquet", "resultados")
+        validar_parquet(dir_uteis / "resultados" / f"{m}_val.parquet", "resultados")
         linha = df_comp[
             (df_comp["metodo"] == m)
             & (df_comp["segmento"] == "todos")
