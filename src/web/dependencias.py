@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import Request
 from fastapi.templating import Jinja2Templates
 
-from src.web.dados import RepositorioCatalogo
+from src.web.dados import LeitorSegmentos, RepositorioCatalogo
 from src.web.explicacao import link_jogo
 from src.web.motores import GerenciadorMotores
 
@@ -26,6 +26,7 @@ class EstadoWeb:
     dir_artefatos: Path | None
     catalogo: RepositorioCatalogo
     motores: GerenciadorMotores
+    segmentos: LeitorSegmentos | None = None
 
 
 def _filtro_preco_usd(valor: float | None) -> str:

@@ -50,7 +50,7 @@
 
     <nav class="nav-links" aria-label="Navegação da demonstração">
       {% for item in navegacao %}
-      <a href="{{ item.href }}" class="nav-link {% if item.ativo %}ativo{% endif %}">{{ item.titulo }}</a>
+      <a href="{{ item.href }}" class="nav-link {% if item.ativo %}ativo{% endif %}"{% if item.ativo %} aria-current="page"{% endif %}>{{ item.titulo }}</a>
       {% endfor %}
       <span class="pilula-demo" title="Experimento acadêmico, sem vínculo comercial">Demo acadêmica</span>
     </nav>

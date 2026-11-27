@@ -50,6 +50,26 @@ def link_jogo(parent_asin: str, consulta: str = "", metodo: str = "") -> str:
     return f"{base}?{parametros_query(consulta, metodo)}"
 
 
+def link_aba_jogo(
+    parent_asin: str,
+    aba: str = "detalhes",
+    consulta: str = "",
+    metodo: str = "",
+) -> str:
+    """Monta o link de uma aba da página do jogo preservando busca e método."""
+    base = f"/jogo/{quote(str(parent_asin), safe='')}"
+    partes: list[str] = []
+    if aba == "comparar":
+        partes.append("aba=comparar")
+    consulta_limpa = (consulta or "").strip()
+    metodo_limpo = (metodo or "").strip()
+    if consulta_limpa:
+        partes.append(parametros_query(consulta_limpa, metodo_limpo))
+    elif metodo_limpo:
+        partes.append(urlencode({"metodo": metodo_limpo}))
+    return f"{base}?{'&'.join(partes)}" if partes else base
+
+
 def atribuir_cores(termos: list[dict[str, Any]], cores: dict[str, str]) -> None:
     """Dá uma cor a cada termo novo, na ordem recebida (maior contribuição primeiro).
 

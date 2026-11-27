@@ -45,6 +45,17 @@
   </div>
 </section>
 
+{% if mostrar_abas %}
+<nav class="jogo-abas" aria-label="Visões do jogo">
+  <div class="segmentado">
+    <a href="{{ link_aba_detalhes }}" class="{% if aba_ativa == 'detalhes' %}ativo{% endif %}"
+       {% if aba_ativa == 'detalhes' %}aria-current="page"{% endif %}>Detalhes</a>
+    <a href="{{ link_aba_comparar }}" class="{% if aba_ativa == 'comparar' %}ativo{% endif %}"
+       {% if aba_ativa == 'comparar' %}aria-current="page"{% endif %}>Comparar texto</a>
+  </div>
+</nav>
+{% endif %}
+
 {% macro formulario() %}
 <form method="get" action="/jogo/{{ item.parent_asin | urlencode }}" class="jogo-consulta-form">
   <input type="text" name="q" value="{{ consulta }}" maxlength="2000" aria-label="Outra busca para explicar neste jogo"
@@ -161,7 +172,113 @@
 </section>
 {% endmacro %}
 
-{% if consulta %}
+{% if aba_ativa == 'comparar' %}
+<section class="comparar-texto" aria-label="Comparação do texto indexado">
+  {% if not segmentos_disponiveis or comparacao_texto is none %}
+  <div class="estado-vazio" role="status">
+    <h2 class="titulo-secao">Comparação indisponível nesta instância</h2>
+    <p class="subtitulo-secao">
+      O arquivo de segmentos (<code>com_reviews_uteis/segmentos.parquet</code>) não foi encontrado.
+    </p>
+    <p><a href="{{ link_aba_detalhes }}">Voltar aos detalhes do jogo</a></p>
+  </div>
+  {% else %}
+  <div class="comparar-cabecalho">
+    <div>
+      <h2 class="titulo-secao">Texto que a busca lê nas duas versões</h2>
+      <p class="comparar-nota">
+        A busca da loja continua usando a versão <strong>sem reviews</strong>;
+        a segunda versão faz parte do experimento offline (até 10 reviews do treino mais votadas, teto de 500 caracteres cada).
+      </p>
+    </div>
+    <ul class="seg-legenda" aria-label="Legenda das partes do texto">
+      <li class="parte-titulo">Título</li>
+      <li class="parte-features">Features</li>
+      <li class="parte-descricao">Descrição</li>
+      <li class="parte-review">Review do treino</li>
+    </ul>
+  </div>
+
+  <div class="comparar-colunas">
+    <article class="comparar-coluna" aria-label="Versão sem reviews">
+      <header class="comparar-topo">
+        <div>
+          <h3>Sem reviews</h3>
+          <p class="comparar-origem">título + features + descrição</p>
+        </div>
+        <div class="comparar-contadores">
+          <span class="comparar-pilula">{{ comparacao_texto.chars_sem | inteiro_fmt }} caracteres</span>
+        </div>
+      </header>
+      <div class="comparar-corpo" tabindex="0" aria-label="Blocos de texto sem reviews">
+        {% if comparacao_texto.partes_sem %}
+          {% for seg in comparacao_texto.partes_sem %}
+          <div class="seg-bloco parte-{{ seg.parte }}">
+            <div class="seg-cabecalho">
+              <span class="seg-rotulo">{{ seg.rotulo }}</span>
+            </div>
+            <p class="seg-texto">{{ seg.texto }}</p>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="estado-vazio-inline">Sem texto no catálogo.</p>
+        {% endif %}
+      </div>
+    </article>
+
+    <article class="comparar-coluna" aria-label="Versão com reviews do treino">
+      <header class="comparar-topo">
+        <div>
+          <h3>Com reviews</h3>
+          <p class="comparar-origem">catálogo + reviews do treino</p>
+        </div>
+        <div class="comparar-contadores">
+          <span class="comparar-pilula">{{ comparacao_texto.chars_com | inteiro_fmt }} caracteres</span>
+          <span class="comparar-pilula destaque">
+            {{ comparacao_texto.n_reviews }} {{ 'review' if comparacao_texto.n_reviews == 1 else 'reviews' }}
+          </span>
+        </div>
+      </header>
+      <div class="comparar-corpo" tabindex="0" aria-label="Blocos de texto com reviews">
+        {% for seg in comparacao_texto.partes_sem %}
+        <div class="seg-bloco parte-{{ seg.parte }}">
+          <div class="seg-cabecalho">
+            <span class="seg-rotulo">{{ seg.rotulo }}</span>
+          </div>
+          <p class="seg-texto">{{ seg.texto }}</p>
+        </div>
+        {% endfor %}
+
+        {% if comparacao_texto.reviews %}
+          {% for rev in comparacao_texto.reviews %}
+          <div class="seg-bloco parte-review">
+            <div class="seg-cabecalho">
+              <span class="seg-rotulo">{{ rev.rotulo }}</span>
+              <span class="seg-meta-review" aria-label="Metadados fora do texto indexado">
+                {% if rev.nota is not none %}<span title="Nota da review">★ {{ rev.nota }}</span>{% endif %}
+                <span>{{ rev.helpful_vote | inteiro_fmt }} {{ 'voto' if rev.helpful_vote == 1 else 'votos' }}</span>
+                {% if rev.data_fmt %}<span>{{ rev.data_fmt }}</span>{% endif %}
+                {% if rev.cortada %}<span class="seg-cortada" title="Review limitada ao teto de 500 caracteres do experimento">cortada em 500 car.</span>{% endif %}
+              </span>
+            </div>
+            <p class="seg-texto">{{ rev.texto }}</p>
+          </div>
+          {% endfor %}
+        {% else %}
+          {% if not comparacao_texto.partes_sem %}
+          <p class="estado-vazio-inline">Sem texto no catálogo.</p>
+          {% endif %}
+          <div class="seg-sem-reviews" role="status">
+            Nenhuma review elegível do treino para este jogo (critério: anterior a 11/08/2021 e com pelo menos 100 caracteres). Nas duas versões o texto indexado é idêntico.
+          </div>
+        {% endif %}
+      </div>
+    </article>
+  </div>
+  {% endif %}
+</section>
+
+{% elif consulta %}
 <div class="porque-consulta">
   <h2 class="titulo-secao">Por que este jogo combina com a busca</h2>
   <q class="consulta-exibida">{{ consulta }}</q>

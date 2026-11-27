@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 import src.web.rotas as pacote_rotas
 from src.contratos import RegistroBuscadores
-from src.web.dados import carregar_repositorio_catalogo
+from src.web.dados import carregar_leitor_segmentos, carregar_repositorio_catalogo
 from src.web.dependencias import DIR_STATIC, EstadoWeb
 from src.web.motores import carregar_motores
 
@@ -57,6 +57,7 @@ def criar_app(
 
     def _inicializar_estado(aplicacao: FastAPI) -> None:
         catalogo = carregar_repositorio_catalogo(dir_artefatos)
+        segmentos = carregar_leitor_segmentos(dir_artefatos)
         motores = carregar_motores(
             dir_artefatos,
             registro=registro,
@@ -67,6 +68,7 @@ def criar_app(
             dir_artefatos=dir_artefatos,
             catalogo=catalogo,
             motores=motores,
+            segmentos=segmentos,
         )
 
     @asynccontextmanager

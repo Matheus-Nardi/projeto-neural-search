@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+
+{% block conteudo %}
+<section class="metricas-topo" aria-labelledby="metricas-pergunta">
+  <div class="metricas-topo-cabecalho">
+    <div class="metricas-etiquetas">
+      <span class="selo-validacao">Somente validação</span>
+      <span class="selo-escopo">Conjunto de teste reservado</span>
+    </div>
+    <h1 id="metricas-pergunta" class="metricas-pergunta">
+      Acrescentar reviews ao texto do jogo melhora a busca?
+    </h1>
+    <p class="metricas-experimento">
+      Comparação offline entre o catálogo <strong>sem reviews</strong> (título + features + descrição)
+      e <strong>com reviews do treino</strong>
+      {% if dados.parametros_reviews %}
+        (até {{ dados.parametros_reviews.max_reviews | inteiro_fmt }} reviews mais votadas por jogo,
+        teto de {{ dados.parametros_reviews.max_chars | inteiro_fmt }} caracteres cada)
+      {% else %}
+        (reviews mais votadas do período de treino anexadas ao texto)
+      {% endif %}.
+      {% if dados.jogos_reviews %}
+        No catálogo aumentado, <strong>{{ dados.jogos_reviews.jogos_com_reviews | inteiro_fmt }}</strong> de
+        {{ dados.jogos_reviews.total_jogos | inteiro_fmt }} jogos ({{ fmt_num(dados.jogos_reviews.pct_jogos_com_reviews, 1) }}%)
+        receberam ao menos uma review do treino.
+      {% endif %}
+    </p>
+  </div>
+
+  {% if veredito %}
+  <div class="metricas-veredito" aria-label="Resumo derivado dos dados">
+    <p class="veredito-manchete">{{ veredito.manchete }}</p>
+    {% if veredito.cartoes %}
+    <div class="veredito-grade">
+      {% for card in veredito.cartoes %}
+      <a href="/metricas?segmento={{ card.segmento }}#metricas-segmento-bloco"
+         class="veredito-card veredito-{{ card.classe }} {% if segmento_ativo == card.segmento %}selecionado{% endif %}">
+        <div class="veredito-card-topo">
+          <span class="veredito-card-titulo">{{ card.titulo }}</span>
+          <span class="veredito-badge veredito-badge-{{ card.classe }}">{{ card.status_rotulo }}</span>
+        </div>
+        <p class="veredito-card-n">{{ card.n_consultas_fmt }} consultas na validação</p>
+        <ul class="veredito-card-lista">
+          {% for m in card.metodos %}
+          <li>
+            <span class="veredito-metodo"><i class="ponto-metodo" style="background: {{ m.cor }}" aria-hidden="true"></i>{{ m.rotulo }}</span>
+            <span class="veredito-valores">
+              {% if m.r100_dif %}
+              <span>R@100: <strong>{{ m.r100_dif }}</strong>{% if m.r100_pct %} <small>({{ m.r100_pct }})</small>{% endif %}</span>
+              {% endif %}
+              {% if m.ndcg_dif %}
+              <span>NDCG@10: <strong>{{ m.ndcg_dif }}</strong>{% if m.ndcg_pct %} <small>({{ m.ndcg_pct }})</small>{% endif %}</span>
+              {% endif %}
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+
+{% if not dados.tem_algum_dado %}
+<section class="estado-vazio metricas-vazio" role="status" aria-label="Sem arquivos de métricas">
+  <h2 class="titulo-secao">Nenhum arquivo de métricas de validação encontrado</h2>
+  <p class="subtitulo-secao">
+    Esta instância ainda não possui <code>metricas.parquet</code> nem
+    <code>com_reviews_uteis/comparacao.parquet</code> com linhas de validação (<code>split = val</code>).
+    Gere os artefatos de avaliação para visualizar tabelas e gráficos.
+  </p>
+</section>
+{% else %}
+
+{% if not dados.tem_comparacao %}
+<div class="faixa-aviso metricas-aviso-parcial" role="status">
+  <span>
+    <strong>Comparação com reviews indisponível nesta instância:</strong>
+    o arquivo <code>com_reviews_uteis/comparacao.parquet</code> não foi encontrado.
+    Exibindo somente os resultados disponíveis em <code>metricas.parquet</code> (validação).
+  </span>
+</div>
+{% endif %}
+
+{% include "partials/metricas_segmento.html" %}
+
+<div class="metricas-secundarias {% if not dados.qualidade_lista %}metricas-secundarias-uma{% endif %}">
+  {% if dados.qualidade_lista %}
+  <section class="metricas-cartao" aria-labelledby="titulo-qualidade-lista">
+    <div class="metricas-cartao-topo">
+      <div>
+        <h2 id="titulo-qualidade-lista" class="metricas-h2">Qualidade da lista</h2>
+        <p class="metricas-sub">
+          Segmento <strong>Todos</strong> (catálogo original). Não medem acerto: maior não é automaticamente melhor — leia junto com Recall e NDCG.
+        </p>
+      </div>
+    </div>
+
+    <div class="tabela-rolagem" tabindex="0" aria-label="Tabela de qualidade da lista">
+      <table class="metricas-tabela metricas-tabela-compacta">
+        <caption class="sr-only">Cobertura, novidade e diversidade no segmento todos</caption>
+        <thead>
+          <tr>
+            <th scope="col">Método</th>
+            <th scope="col">Métrica</th>
+            <th scope="col" class="num">Sem reviews</th>
+            <th scope="col" class="num">Com reviews</th>
+            <th scope="col" class="num">Diferença</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for bloco in dados.qualidade_lista %}
+          {% for linha in bloco.linhas %}
+          <tr class="{% if loop.first %}inicio-grupo{% endif %} {% if bloco.eh_referencia %}linha-ref{% endif %}">
+            {% if loop.first %}
+            <th scope="rowgroup" rowspan="{{ bloco.linhas | length }}" class="col-metodo">
+              <span class="metodo-ident">
+                <i class="ponto-metodo" style="background: {{ bloco.cor }}" aria-hidden="true"></i>
+                <span>
+                  <strong>{{ bloco.rotulo }}</strong>
+                  <small>{{ bloco.tipo }}</small>
+                </span>
+              </span>
+            </th>
+            {% endif %}
+            <td>{{ linha.rotulo }}{% if linha.unidade %} <small class="unidade">({{ linha.unidade }})</small>{% endif %}</td>
+            <td class="num">{{ linha.sem_fmt }}</td>
+            <td class="num">{{ linha.com_fmt }}</td>
+            <td class="num">
+              {% if linha.dif is not none %}
+              <span class="dif-discreta">{{ linha.dif_fmt }}</span>
+              {% else %}—{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="metricas-cartao" aria-labelledby="titulo-desempenho">
+    <div class="metricas-cartao-topo">
+      <div>
+        <h2 id="titulo-desempenho" class="metricas-h2">Tempo de construção e latência</h2>
+        <p class="metricas-sub">
+          Custo computacional de indexar e consultar com o catálogo aumentado (mesma máquina).
+        </p>
+      </div>
+    </div>
+
+    {% if dados.desempenho %}
+    <div class="tabela-rolagem" tabindex="0" aria-label="Tabela de tempos de construção e latência">
+      <table class="metricas-tabela metricas-tabela-compacta">
+        <caption class="sr-only">Construção do índice e latência média e p95 por consulta</caption>
+        <thead>
+          <tr>
+            <th scope="col">Método</th>
+            <th scope="col">Medição</th>
+            <th scope="col" class="num">Sem reviews</th>
+            <th scope="col" class="num">Com reviews</th>
+            <th scope="col" class="num">Impacto</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in dados.desempenho %}
+          <tr class="inicio-grupo">
+            <th scope="rowgroup" rowspan="3" class="col-metodo">
+              <span class="metodo-ident">
+                <i class="ponto-metodo" style="background: {{ d.cor }}" aria-hidden="true"></i>
+                <span><strong>{{ d.rotulo }}</strong></span>
+              </span>
+            </th>
+            <td>Construção do índice</td>
+            <td class="num">{{ d.construcao_sem }} s</td>
+            <td class="num">{{ d.construcao_com }} s</td>
+            <td class="num"><span class="dif-discreta">{{ d.construcao_fator }}</span></td>
+          </tr>
+          <tr>
+            <td>Latência média</td>
+            <td class="num">{{ d.media_sem }} ms</td>
+            <td class="num">{{ d.media_com }} ms</td>
+            <td class="num"><span class="dif-discreta">{{ d.media_var }}</span></td>
+          </tr>
+          <tr>
+            <td>Latência p95</td>
+            <td class="num">{{ d.p95_sem }} ms</td>
+            <td class="num">{{ d.p95_com }} ms</td>
+            <td class="num"><span class="dif-discreta">{{ d.p95_var }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if dados.procedimento_latencia %}
+    <p class="metricas-rodape-nota">{{ dados.procedimento_latencia }}</p>
+    {% endif %}
+    {% else %}
+    <p class="metricas-sub">
+      Medições de tempo indisponíveis nesta instância (arquivo <code>com_reviews_uteis/resumo.json</code> ausente).
+    </p>
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+
+<section class="metricas-cartao metricas-glossario" aria-labelledby="titulo-como-ler">
+  <h2 id="titulo-como-ler" class="metricas-h2">Como ler cada métrica</h2>
+  <p class="metricas-sub">
+    Cada consulta da validação tem <strong>um único jogo relevante</strong>; por isso, <strong>Recall@K = HitRate@K</strong>.
+    {% if dados.n_bootstrap %}
+      Intervalos de confiança de 95% calculados por <em>bootstrap</em> ({{ dados.n_bootstrap | inteiro_fmt }} reamostragens) na validação.
+    {% endif %}
+  </p>
+  <dl class="glossario-grade">
+    {% for nome, explicacao in explicacoes_metricas %}
+    <div class="glossario-item">
+      <dt>{{ nome }}</dt>
+      <dd>{{ explicacao }}</dd>
+    </div>
+    {% endfor %}
+  </dl>
+</section>
+{% endblock %}

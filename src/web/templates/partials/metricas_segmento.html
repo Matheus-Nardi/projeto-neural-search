@@ -1,0 +1,228 @@
+<div id="metricas-segmento-bloco">
+  <section class="metricas-filtros" aria-label="Filtro por segmento de consultas">
+    <div class="filtros-linha-principal">
+      <nav class="segmentado filtros-principais" aria-label="Segmentos principais">
+        {% for f in filtros_principais %}
+        <a href="/metricas?segmento={{ f.id }}"
+           class="{% if f.ativo %}ativo{% endif %}"
+           {% if f.ativo %}aria-current="page"{% endif %}
+           hx-get="/metricas?segmento={{ f.id }}"
+           hx-target="#metricas-segmento-bloco"
+           hx-swap="outerHTML"
+           hx-push-url="true">
+          <span>{{ f.rotulo }}</span>
+          {% if f.n_fmt %}<span class="filtro-n">{{ f.n_fmt }}</span>{% endif %}
+        </a>
+        {% endfor %}
+      </nav>
+
+      {% if filtros_secundarios %}
+      <nav class="filtros-secundarios" aria-label="Segmentos por menção ao título">
+        <span class="filtros-sec-rotulo">Menção ao título:</span>
+        {% for f in filtros_secundarios %}
+        <a href="/metricas?segmento={{ f.id }}"
+           class="filtro-sec-link {% if f.ativo %}ativo{% endif %}"
+           {% if f.ativo %}aria-current="page"{% endif %}
+           hx-get="/metricas?segmento={{ f.id }}"
+           hx-target="#metricas-segmento-bloco"
+           hx-swap="outerHTML"
+           hx-push-url="true">
+          {{ f.rotulo }}{% if f.n_fmt %} <span class="filtro-n">{{ f.n_fmt }}</span>{% endif %}
+        </a>
+        {% endfor %}
+      </nav>
+      {% endif %}
+    </div>
+
+    <p class="segmento-contexto">
+      <strong>{{ segmento_rotulo }}</strong> ·
+      <strong>{{ segmento_n_fmt }}</strong> consultas na validação.
+      <span>{{ segmento_descricao }}</span>
+    </p>
+  </section>
+
+  {% if graficos %}
+  <section class="metricas-cartao" aria-labelledby="titulo-graficos">
+    <div class="metricas-cartao-topo">
+      <div>
+        <h2 id="titulo-graficos" class="metricas-h2">Sem reviews × com reviews ({{ segmento_rotulo }})</h2>
+        <p class="metricas-sub">
+          Métricas principais no recorte selecionado. Eixo vertical começando em zero.
+        </p>
+      </div>
+      <ul class="grafico-legenda" aria-label="Legenda dos gráficos">
+        <li><span class="amostra-barra amostra-sem" aria-hidden="true"></span>Sem reviews</li>
+        {% if tem_algum_com_reviews %}
+        <li><span class="amostra-barra amostra-com" aria-hidden="true"></span>Com reviews</li>
+        {% endif %}
+        {% if graficos[0].popularidade %}
+        <li><span class="amostra-linha-pop" aria-hidden="true"></span>Popularidade (referência)</li>
+        {% endif %}
+      </ul>
+    </div>
+
+    <div class="graficos-grade">
+      {% for g in graficos %}
+      <figure class="grafico-painel">
+        <figcaption class="grafico-cabecalho">
+          <strong>{{ g.titulo }}</strong>
+          <span>{{ g.subtitulo }}</span>
+        </figcaption>
+        <svg class="grafico-svg"
+             viewBox="0 0 {{ g.largura }} {{ g.altura }}"
+             role="img"
+             aria-label="{{ g.descricao_acessivel }}">
+          <title>{{ g.titulo }} — {{ segmento_rotulo }}</title>
+          {% for tick in g.ticks %}
+          <line x1="{{ g.ml }}" y1="{{ tick.y }}" x2="{{ g.x_fim }}" y2="{{ tick.y }}"
+                class="{% if tick.valor == 0 %}svg-eixo{% else %}svg-grade{% endif %}" />
+          <text x="{{ g.ml - 8 }}" y="{{ tick.y + 4 }}" text-anchor="end" class="svg-tick">{{ tick.rotulo }}</text>
+          {% endfor %}
+
+          {% if g.popularidade %}
+          <line x1="{{ g.ml }}" y1="{{ g.popularidade.y }}" x2="{{ g.x_fim }}" y2="{{ g.popularidade.y }}"
+                class="svg-linha-pop" />
+          <text x="{{ g.x_fim + 6 }}" y="{{ g.popularidade.rotulo_y }}" text-anchor="start" class="svg-rotulo-pop">
+            <title>{{ g.popularidade.texto }}</title>{{ g.popularidade.rotulo_curto }}
+          </text>
+          {% endif %}
+
+          {% for gr in g.grupos %}
+            {% if gr.aguardando %}
+            <rect x="{{ gr.caixa_x }}" y="{{ gr.caixa_y }}" width="{{ gr.caixa_w }}" height="{{ gr.caixa_h }}"
+                  rx="6" class="svg-aguardando-caixa" />
+            <text x="{{ gr.centro_x }}" y="{{ gr.texto_y }}" text-anchor="middle" class="svg-aguardando-texto">
+              aguardando
+            </text>
+            {% else %}
+              {% for b in gr.barras %}
+              <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}"
+                    rx="4" fill="{{ b.fill }}" stroke="{{ b.stroke }}" stroke-width="1.5">
+                <title>{{ gr.rotulo }} — {{ b.tipo }}: {{ b.valor_completo }}</title>
+              </rect>
+              <text x="{{ b.label_x }}" y="{{ b.label_y }}" text-anchor="middle" class="svg-valor">
+                {{ b.valor_fmt }}
+              </text>
+              {% endfor %}
+            {% endif %}
+            <text x="{{ gr.centro_x }}" y="{{ g.y_base + 22 }}" text-anchor="middle" class="svg-metodo">
+              {{ gr.rotulo }}
+            </text>
+          {% endfor %}
+        </svg>
+      </figure>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="metricas-cartao" aria-labelledby="titulo-tabela-principal">
+    <div class="metricas-cartao-topo">
+      <div>
+        <h2 id="titulo-tabela-principal" class="metricas-h2">Tabela comparativa ({{ segmento_rotulo }})</h2>
+        <p class="metricas-sub">
+          Recall@10, Recall@100, NDCG@10 e MRR@10 em <strong>{{ segmento_n_fmt }}</strong> consultas de validação.
+          Intervalos de confiança de 95% aparecem abaixo de cada valor.
+        </p>
+      </div>
+    </div>
+
+    <div class="tabela-rolagem" tabindex="0" aria-label="Tabela comparativa sem reviews versus com reviews">
+      <table class="metricas-tabela">
+        <caption class="sr-only">
+          Métricas na validação para o segmento {{ segmento_rotulo }} ({{ segmento_n_fmt }} consultas), comparando sem reviews e com reviews
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Método</th>
+            <th scope="col">Métrica</th>
+            <th scope="col" class="num">Sem reviews</th>
+            <th scope="col" class="num">Com reviews</th>
+            <th scope="col" class="num">Diferença (com − sem)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for bloco in blocos_tabela %}
+            {% if bloco.aguardando %}
+            <tr class="inicio-grupo linha-aguardando">
+              <th scope="row" class="col-metodo">
+                <span class="metodo-ident">
+                  <i class="ponto-metodo" style="background: {{ bloco.cor }}" aria-hidden="true"></i>
+                  <span>
+                    <strong>{{ bloco.rotulo }}</strong>
+                    <small>{{ bloco.tipo }}</small>
+                  </span>
+                </span>
+              </th>
+              <td colspan="4">
+                <div class="cel-aguardando">
+                  <span class="selo-aguardando">Aguardando resultados</span>
+                  <span>Quando <code>bge</code> e <code>bge_reviews</code> entrarem em <code>metricas.parquet</code> (validação), aparecem automaticamente aqui.</span>
+                </div>
+              </td>
+            </tr>
+            {% else %}
+              {% for linha in bloco.linhas %}
+              <tr class="{% if loop.first %}inicio-grupo{% endif %} {% if bloco.eh_referencia %}linha-ref{% endif %} {% if linha.principal %}linha-principal{% endif %}">
+                {% if loop.first %}
+                <th scope="rowgroup" rowspan="{{ bloco.linhas | length }}" class="col-metodo">
+                  <span class="metodo-ident">
+                    <i class="ponto-metodo" style="background: {{ bloco.cor }}" aria-hidden="true"></i>
+                    <span>
+                      <strong>{{ bloco.rotulo }}</strong>
+                      <small>{{ bloco.tipo }}</small>
+                    </span>
+                  </span>
+                </th>
+                {% endif %}
+                <td class="col-metrica">
+                  <strong>{{ linha.rotulo }}</strong>
+                  {% if linha.principal %}<span class="selo-principal">principal</span>{% endif %}
+                </td>
+                <td class="num">
+                  <span class="val-num">{{ linha.sem_fmt }}</span>
+                  {% if linha.sem_ic %}<span class="val-ic">IC 95% {{ linha.sem_ic }}</span>{% endif %}
+                </td>
+                <td class="num">
+                  {% if linha.com_ausente %}
+                  <span class="val-ausente">{{ linha.com_fmt }}</span>
+                  {% else %}
+                  <span class="val-num">{{ linha.com_fmt }}</span>
+                  {% if linha.com_ic %}<span class="val-ic">IC 95% {{ linha.com_ic }}</span>{% endif %}
+                  {% endif %}
+                </td>
+                <td class="num">
+                  {% if bloco.eh_referencia %}
+                  <span class="val-ausente">Referência</span>
+                  {% elif linha.classe == 'ausente' %}
+                  <span class="val-ausente">—</span>
+                  {% else %}
+                  <div class="cel-dif">
+                    <span class="dif-valor dif-{{ linha.classe }}">
+                      {{ linha.dif_fmt }}{% if linha.var_rel_fmt %} <small>({{ linha.var_rel_fmt }})</small>{% endif %}
+                    </span>
+                    <span class="dif-rotulo dif-rotulo-{{ linha.classe }}">
+                      {% if linha.classe == 'ganho' %}▲ {% elif linha.classe == 'queda' %}▼ {% else %}• {% endif %}{{ linha.rotulo_dif }}
+                    </span>
+                    {% if linha.dif_ic %}
+                    <span class="val-ic {% if linha.ic_inclui_zero %}val-ic-zero{% endif %}">
+                      IC 95% {{ linha.dif_ic }}{% if linha.ic_inclui_zero %} · inclui 0{% endif %}
+                    </span>
+                    {% endif %}
+                  </div>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if tem_ic_inclui_zero %}
+    <p class="metricas-rodape-nota">
+      <strong>Nota sobre IC 95%:</strong> quando o intervalo de confiança da diferença pareada inclui zero, não é possível concluir ganho ou queda estatisticamente separado do acaso.
+    </p>
+    {% endif %}
+  </section>
+</div>
