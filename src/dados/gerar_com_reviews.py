@@ -1,7 +1,7 @@
-"""Geração do catálogo aumentado com reviews do treino (T15).
+"""Geração do catálogo aumentado com reviews do treino (T15 / T15b).
 
 Lê ``Video_Games.jsonl`` (somente leitura) em ``config.RAW`` e o catálogo base
-em ``config.ARTEFATOS / catalogo.parquet``, aplicando as regras fixas da T15:
+em ``config.ARTEFATOS / catalogo.parquet``, aplicando as regras fixas:
 
 1. Mesma deduplicação da T01: uma review por ``(user_id, parent_asin, texto)``,
    mantendo o menor ``timestamp`` (desempate: menor ``nota``, depois ``asin``),
@@ -9,23 +9,27 @@ em ``config.ARTEFATOS / catalogo.parquet``, aplicando as regras fixas da T15:
 2. Somente reviews de treino (``timestamp < config.TS_FIM_TREINO``) e de jogos
    presentes no catálogo.
 3. Somente reviews com ``length(text) >= 100`` no texto original; todas as notas.
-4. No máximo ``--max-reviews`` (padrão 10) por jogo, as mais recentes, com
-   desempate determinístico (sem ordenar por ``helpful_vote``).
-5. Limpa HTML (``src.dados.texto.limpar_html``) e anexa após o ``texto``
-   original separado por espaço. Jogos sem review elegível ficam inalterados,
-   e todas as demais colunas do catálogo permanecem idênticas.
+4. No máximo ``--max-reviews`` (padrão 10) por jogo:
+   - ``uteis`` (padrão T15b): ``helpful_vote DESC, timestamp DESC`` + desempate
+     determinístico (reviews sem voto completam as vagas pelas mais recentes);
+   - ``recentes`` (T15): ``timestamp DESC`` + desempate determinístico.
+5. Limpa HTML (``src.dados.texto.limpar_html``), aplica o teto ``--max-chars``
+   (padrão 500, recuando até o último espaço para não partir palavra; ``0``
+   desativa o teto) e anexa após o ``texto`` original na ordem da seleção.
+   Jogos sem review elegível ficam inalterados e as demais colunas não mudam.
 
-Grava somente em ``<ARTEFATOS>/com_reviews/`` (``catalogo.parquet`` e
-``geracao.json``).
+Grava por padrão em ``<ARTEFATOS>/com_reviews_uteis/`` (``catalogo.parquet`` e
+``geracao.json``), sem alterar ``<ARTEFATOS>/com_reviews/`` nem os arquivos base.
 
 Uso via CLI:
     python -m src.dados.gerar_com_reviews
-    python -m src.dados.gerar_com_reviews --max-reviews 10 --json
+    python -m src.dados.gerar_com_reviews --ordenacao uteis --max-reviews 10 --max-chars 500 --json
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import tempfile
 import time
@@ -42,7 +46,11 @@ from src.busca._comum import resolver_dir_artefatos
 from src.contratos import validar_dataframe, validar_parquet
 from src.dados.texto import limpar_html
 
+ORDENACOES: tuple[str, ...] = ("uteis", "recentes")
+ORDENACAO_PADRAO: str = "uteis"
 MAX_REVIEWS_PADRAO: int = 10
+MAX_CHARS_REVIEW_PADRAO: int = 500
+SUBDIR_PADRAO: str = "com_reviews_uteis"
 
 
 def _resolver_arquivo_bruto(dir_raw: Path, nome_base: str) -> Path:
@@ -54,6 +62,26 @@ def _resolver_arquivo_bruto(dir_raw: Path, nome_base: str) -> Path:
     raise FileNotFoundError(
         f"Arquivo bruto não encontrado em {dir_raw}: esperado {nome_base}.jsonl ou {nome_base}.jsonl.gz"
     )
+
+
+def cortar_texto(texto: str, max_chars: int | None) -> tuple[str, bool]:
+    """Limita ``texto`` a ``max_chars`` caracteres recuando até o último espaço.
+
+    Retorna ``(texto_resultante, foi_cortado)``. Quando ``max_chars`` é ``None``
+    ou ``<= 0``, não corta. Se o limite cair exatamente antes de um espaço,
+    mantém a palavra inteira; se não houver espaço antes do limite, corta no
+    próprio teto para nunca devolver string vazia nem ultrapassar ``max_chars``.
+    """
+    if not texto or max_chars is None or max_chars <= 0 or len(texto) <= max_chars:
+        return texto, False
+
+    if texto[max_chars] == " ":
+        return texto[:max_chars].rstrip(), True
+
+    pos = texto.rfind(" ", 0, max_chars)
+    if pos > 0:
+        return texto[:pos].rstrip(), True
+    return texto[:max_chars], True
 
 
 def _resumo_numerico(valores: np.ndarray) -> dict[str, int | float]:
@@ -92,20 +120,27 @@ def gerar_catalogo_com_reviews(
     dir_artefatos: str | Path | None = None,
     dir_saida: str | Path | None = None,
     *,
+    ordenacao: str = ORDENACAO_PADRAO,
     max_reviews: int = MAX_REVIEWS_PADRAO,
+    max_chars: int | None = MAX_CHARS_REVIEW_PADRAO,
     memory_limit: str = config.DUCKDB_MEMORY_LIMIT,
 ) -> tuple[Path, dict[str, Any]]:
-    """Gera ``catalogo.parquet`` aumentado com reviews do treino em ``com_reviews/``."""
+    """Gera ``catalogo.parquet`` aumentado com reviews do treino."""
+    if ordenacao not in ORDENACOES:
+        raise ValueError(f"Ordenação inválida: {ordenacao!r}. Use uma de {ORDENACOES}.")
     if max_reviews < 0:
         raise ValueError(f"max_reviews deve ser >= 0, recebido {max_reviews}.")
+    if max_chars is not None and max_chars < 0:
+        raise ValueError(f"max_chars deve ser >= 0 ou None, recebido {max_chars}.")
 
+    teto_chars = max_chars if (max_chars is not None and max_chars > 0) else None
     inicio = time.perf_counter()
     raiz_raw = Path(dir_raw).expanduser().resolve() if dir_raw is not None else config.RAW
     raiz_art = resolver_dir_artefatos(Path(dir_artefatos) if dir_artefatos is not None else None)
     raiz_saida = (
         Path(dir_saida).expanduser().resolve()
         if dir_saida is not None
-        else (raiz_art / "com_reviews").resolve()
+        else (raiz_art / SUBDIR_PADRAO).resolve()
     )
 
     if raiz_saida in (raiz_art, (raiz_art / "resultados").resolve()):
@@ -113,6 +148,13 @@ def gerar_catalogo_com_reviews(
 
     catalogo_orig = validar_parquet(raiz_art / "catalogo.parquet", "catalogo")
     arq_reviews = _resolver_arquivo_bruto(raiz_raw, "Video_Games")
+
+    if ordenacao == "uteis":
+        clausula_ordem = "helpful_vote DESC, timestamp DESC, user_id ASC, nota ASC, asin ASC, texto ASC"
+        desc_ordem = f"mais_votadas ({clausula_ordem})"
+    else:
+        clausula_ordem = "timestamp DESC, user_id ASC, nota ASC, asin ASC, texto ASC"
+        desc_ordem = f"mais_recente_primeiro ({clausula_ordem})"
 
     # Executa deduplicação e seleção via DuckDB respeitando o limite de memória.
     with tempfile.TemporaryDirectory(prefix="t15_duckdb_") as dir_temp:
@@ -135,6 +177,7 @@ def gerar_catalogo_com_reviews(
                     coalesce(r.asin, '') AS asin,
                     CAST(round(r.rating) AS INTEGER) AS nota,
                     r.timestamp,
+                    coalesce(r.helpful_vote, 0) AS helpful_vote,
                     coalesce(r.text, '') AS texto
                 FROM read_json(
                     '{rev_sql}',
@@ -145,6 +188,7 @@ def gerar_catalogo_com_reviews(
                         'asin': 'VARCHAR',
                         'rating': 'DOUBLE',
                         'timestamp': 'BIGINT',
+                        'helpful_vote': 'BIGINT',
                         'text': 'VARCHAR'
                     }}
                 ) AS r
@@ -166,6 +210,7 @@ def gerar_catalogo_com_reviews(
                     asin,
                     nota,
                     timestamp,
+                    helpful_vote,
                     texto
                 FROM reviews_jogos_brutas
                 QUALIFY row_number() OVER (
@@ -204,22 +249,24 @@ def gerar_catalogo_com_reviews(
                 ).fetchone()
             ]
 
-            # 4. Seleciona até max_reviews mais recentes por jogo (desempate determinístico).
+            # 4. Seleciona até max_reviews por jogo conforme a ordenação escolhida.
             if max_reviews > 0:
                 df_sel = con.execute(
-                    """
+                    f"""
                     SELECT
                         parent_asin,
                         timestamp,
+                        helpful_vote,
                         texto
                     FROM (
                         SELECT
                             parent_asin,
                             timestamp,
+                            helpful_vote,
                             texto,
                             row_number() OVER (
                                 PARTITION BY parent_asin
-                                ORDER BY timestamp DESC, user_id ASC, nota ASC, asin ASC, texto ASC
+                                ORDER BY {clausula_ordem}
                             ) AS ordem
                         FROM reviews_jogos_dedup
                         WHERE timestamp < ?
@@ -239,16 +286,22 @@ def gerar_catalogo_com_reviews(
                     {
                         "parent_asin": pd.Series(dtype="string"),
                         "timestamp": pd.Series(dtype="int64"),
+                        "helpful_vote": pd.Series(dtype="int64"),
                         "texto": pd.Series(dtype="string"),
                     }
                 )
         finally:
             con.close()
 
-    # 5. Limpa HTML das reviews selecionadas e agrupa por jogo (ordem: mais recente primeiro).
+    # 5. Limpa HTML, aplica teto por review e agrupa por jogo na ordem da seleção.
     reviews_por_jogo: dict[str, list[str]] = defaultdict(list)
     reviews_selecionadas = len(df_sel)
+    reviews_selecionadas_com_voto = (
+        int((df_sel["helpful_vote"] > 0).sum()) if reviews_selecionadas else 0
+    )
+    reviews_selecionadas_sem_voto = reviews_selecionadas - reviews_selecionadas_com_voto
     reviews_vazias_pos_html = 0
+    reviews_cortadas_teto = 0
     reviews_indexadas = 0
     menor_ts_indexado: int | None = None
     maior_ts_indexado: int | None = None
@@ -258,6 +311,9 @@ def gerar_catalogo_com_reviews(
         if not limpo:
             reviews_vazias_pos_html += 1
             continue
+        limpo, cortada = cortar_texto(limpo, teto_chars)
+        if cortada:
+            reviews_cortadas_teto += 1
         asin = str(row.parent_asin)
         ts = int(row.timestamp)
         reviews_por_jogo[asin].append(limpo)
@@ -291,6 +347,7 @@ def gerar_catalogo_com_reviews(
     caminho_catalogo = raiz_saida / "catalogo.parquet"
     df_aumentado.to_parquet(caminho_catalogo, index=False)
     validar_parquet(caminho_catalogo, "catalogo")
+    sha256_catalogo = hashlib.sha256(caminho_catalogo.read_bytes()).hexdigest()
 
     # 7. Estatísticas obrigatórias para conferência e relatório.
     soma_n_reviews_catalogo = int(catalogo_orig["n_reviews_treino"].sum())
@@ -309,13 +366,16 @@ def gerar_catalogo_com_reviews(
 
     resumo: dict[str, Any] = {
         "parametros": {
+            "ordenacao": ordenacao,
             "max_reviews": max_reviews,
+            "max_chars": teto_chars,
             "tamanho_min_review": config.TAMANHO_MIN_CONSULTA,
             "ts_fim_treino": config.TS_FIM_TREINO,
             "memory_limit": memory_limit,
-            "ordem_reviews": "mais_recente_primeiro (timestamp DESC, user_id ASC, nota ASC, asin ASC, texto ASC)",
+            "ordem_reviews": desc_ordem,
         },
         "caminho_catalogo": str(caminho_catalogo),
+        "sha256_catalogo": sha256_catalogo,
         "contagens": {
             "reviews_jogos_antes_dedup": reviews_jogos_antes_dedup,
             "reviews_jogos_depois_dedup": reviews_jogos_depois_dedup,
@@ -325,7 +385,20 @@ def gerar_catalogo_com_reviews(
             "treino_bate_com_catalogo": reviews_treino_dedup == soma_n_reviews_catalogo,
             "reviews_treino_elegiveis": reviews_treino_elegiveis,
             "reviews_selecionadas": reviews_selecionadas,
+            "reviews_selecionadas_com_voto": reviews_selecionadas_com_voto,
+            "pct_selecionadas_com_voto": round(
+                100.0 * reviews_selecionadas_com_voto / reviews_selecionadas, 2
+            )
+            if reviews_selecionadas
+            else 0.0,
+            "reviews_selecionadas_sem_voto": reviews_selecionadas_sem_voto,
             "reviews_vazias_pos_html": reviews_vazias_pos_html,
+            "reviews_cortadas_teto": reviews_cortadas_teto,
+            "pct_cortadas_teto": round(
+                100.0 * reviews_cortadas_teto / reviews_indexadas, 2
+            )
+            if reviews_indexadas
+            else 0.0,
             "reviews_indexadas": reviews_indexadas,
         },
         "temporal": {
@@ -371,7 +444,7 @@ def gerar_catalogo_com_reviews(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Gera catálogo aumentado com reviews do treino (T15)."
+        description="Gera catálogo aumentado com reviews do treino (T15 / T15b)."
     )
     parser.add_argument(
         "--raw",
@@ -389,13 +462,25 @@ def main(argv: list[str] | None = None) -> int:
         "--saida",
         type=Path,
         default=None,
-        help="Diretório de saída (padrão: <ARTEFATOS>/com_reviews).",
+        help=f"Diretório de saída (padrão: <ARTEFATOS>/{SUBDIR_PADRAO}).",
+    )
+    parser.add_argument(
+        "--ordenacao",
+        choices=list(ORDENACOES),
+        default=ORDENACAO_PADRAO,
+        help=f"Critério de seleção das reviews (padrão: {ORDENACAO_PADRAO}).",
     )
     parser.add_argument(
         "--max-reviews",
         type=int,
         default=MAX_REVIEWS_PADRAO,
         help=f"Máximo de reviews do treino anexadas por jogo (padrão: {MAX_REVIEWS_PADRAO}).",
+    )
+    parser.add_argument(
+        "--max-chars",
+        type=int,
+        default=MAX_CHARS_REVIEW_PADRAO,
+        help=f"Teto de caracteres por review pós-HTML; 0 desativa (padrão: {MAX_CHARS_REVIEW_PADRAO}).",
     )
     parser.add_argument(
         "--memory-limit",
@@ -415,7 +500,9 @@ def main(argv: list[str] | None = None) -> int:
         dir_raw=args.raw,
         dir_artefatos=args.artefatos,
         dir_saida=args.saida,
+        ordenacao=args.ordenacao,
         max_reviews=args.max_reviews,
+        max_chars=args.max_chars,
         memory_limit=args.memory_limit,
     )
 
@@ -426,10 +513,12 @@ def main(argv: list[str] | None = None) -> int:
         t = resumo["temporal"]
         j = resumo["jogos"]
         sz = resumo["tamanho_texto"]
+        p = resumo["parametros"]
         print(f"Catálogo aumentado gravado em: {caminho}")
+        print(f"SHA-256: {resumo['sha256_catalogo']}")
         print(
-            f"Reviews jogos: {c['reviews_jogos_antes_dedup']:,} -> {c['reviews_jogos_depois_dedup']:,} pós-dedup "
-            f"(removidas={c['reviews_jogos_removidas_dedup']:,})"
+            f"Parâmetros: ordenacao={p['ordenacao']}, max_reviews={p['max_reviews']}, "
+            f"max_chars={p['max_chars']}"
         )
         print(
             f"Reviews treino pós-dedup: {c['reviews_treino_dedup']:,} | "
@@ -437,9 +526,10 @@ def main(argv: list[str] | None = None) -> int:
             f"bate={c['treino_bate_com_catalogo']}"
         )
         print(
-            f"Elegíveis (len>=100): {c['reviews_treino_elegiveis']:,} | "
-            f"selecionadas (cap {resumo['parametros']['max_reviews']}): {c['reviews_selecionadas']:,} | "
-            f"indexadas: {c['reviews_indexadas']:,} (vazias pós-HTML: {c['reviews_vazias_pos_html']:,})"
+            f"Elegíveis: {c['reviews_treino_elegiveis']:,} | "
+            f"selecionadas: {c['reviews_selecionadas']:,} "
+            f"(voto>0: {c['reviews_selecionadas_com_voto']:,}, {c['pct_selecionadas_com_voto']:.2f}%) | "
+            f"cortadas no teto: {c['reviews_cortadas_teto']:,} ({c['pct_cortadas_teto']:.2f}%)"
         )
         print(
             f"Maior timestamp indexado: {t['maior_timestamp_indexado']} "

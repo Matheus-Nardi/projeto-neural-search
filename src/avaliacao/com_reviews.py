@@ -1,15 +1,16 @@
-"""Avaliação offline: catálogo com reviews do treino vs sem reviews (T15).
+"""Avaliação offline: catálogo com reviews do treino vs sem reviews (T15 / T15b).
 
 Executa **somente na validação** (nunca lê o teste), comparando ``tfidf`` e
 ``bm25`` com os parâmetros atuais (sem retunar) entre:
 - **sem reviews**: resultados oficiais ``artefatos/resultados/{metodo}_val.parquet``
   (com conferência de reprodução em amostra determinística de consultas);
-- **com reviews**: mesmos motores apontando para ``artefatos/com_reviews/catalogo.parquet``.
+- **com reviews**: mesmos motores apontando para ``artefatos/com_reviews_uteis/catalogo.parquet``
+  (ou diretório passado via ``--com-reviews``).
 
-Grava todas as saídas em ``artefatos/com_reviews/``:
+Grava todas as saídas no diretório do experimento (padrão ``artefatos/com_reviews_uteis/``):
 - ``resultados/{metodo}_val.parquet``
 - ``comparacao.parquet`` e ``comparacao.csv``
-- ``resumo.json`` (inclui conferências contra vazamento, tempos e latências)
+- ``resumo.json`` (inclui conferências contra vazamento, SHA-256, tempos e latências)
 
 Uso via CLI:
     python -m src.avaliacao.com_reviews
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import gc
+import hashlib
 import json
 import time
 from collections import defaultdict
@@ -44,6 +46,7 @@ from src.busca.bm25 import BuscadorBM25
 from src.busca.gerar_resultados import resultados_para_dataframe
 from src.busca.tfidf import BuscadorTFIDF
 from src.contratos import Buscador, validar_dataframe, validar_parquet
+from src.dados.gerar_com_reviews import SUBDIR_PADRAO
 
 METODOS: tuple[str, ...] = ("tfidf", "bm25")
 METRICAS: tuple[tuple[str, int], ...] = (
@@ -400,13 +403,15 @@ def executar_experimento_com_reviews(
     saida = (
         Path(dir_com_reviews).expanduser().resolve()
         if dir_com_reviews is not None
-        else (art / "com_reviews").resolve()
+        else (art / SUBDIR_PADRAO).resolve()
     )
     if saida in (art, (art / "resultados").resolve()):
         raise ValueError("A saída não pode sobrescrever artefatos/ nem artefatos/resultados/.")
 
     catalogo_orig = validar_parquet(art / "catalogo.parquet", "catalogo")
-    catalogo_com = validar_parquet(saida / "catalogo.parquet", "catalogo")
+    caminho_catalogo_com = saida / "catalogo.parquet"
+    catalogo_com = validar_parquet(caminho_catalogo_com, "catalogo")
+    sha256_catalogo_com = hashlib.sha256(caminho_catalogo_com.read_bytes()).hexdigest()
     cons_val = validar_parquet(art / "consultas_val.parquet", "consultas")
     pop = validar_parquet(art / "popularidade.parquet", "popularidade")
     res_sem = {
@@ -684,6 +689,7 @@ def executar_experimento_com_reviews(
         "split": "val",
         "dir_artefatos": str(art),
         "dir_saida": str(saida),
+        "sha256_catalogo": sha256_catalogo_com,
         "procedimento_latencia": (
             f"Um motor por vez com gc.collect() entre execuções; construção medida por "
             f"tempo_construcao_s (carregamento do catálogo + indexação); latência medida "
