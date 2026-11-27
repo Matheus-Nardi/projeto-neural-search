@@ -30,7 +30,7 @@ Status: ⬜ a fazer · 🟦 em andamento · ✅ integrada · ⛔ bloqueada. Só 
 | I01 | Entregar resultados e vetores neurais | T01 | 2 | 28/11 | Italo | ⬜ |
 | T06 | Importar o motor neural | I01 | 2 | 29/11 | agente | ⬜ |
 | T07 | Busca híbrida (RRF) | T02 (rodar: T06) | 2 | 29/11 | agente | ⬜ |
-| T08 | Web: comparar e métricas | T03, T04 | 2 | 29/11 | agente | ⬜ |
+| T08 | Web: comparar e métricas | T03, T04 | 2 | 29/11 | agente | 🟦 |
 | T09 | Modo "sem cola" | T02, T03 | 2 | 29/11 | agente | ✅ |
 | T10 | Web: controle de ANN | T04, T05 (final: T06) | 3 | 30/11 | agente | ⬜ |
 | T11 | Rodada oficial de resultados | T03, T07, T09, T06 | 3 | 30/11 | agente (sozinho) | ⬜ |
@@ -38,6 +38,7 @@ Status: ⬜ a fazer · 🟦 em andamento · ✅ integrada · ⛔ bloqueada. Só 
 | T13 | Marcar itens suspeitos no catálogo | T02, T04 | 2 | 29/11 | agente | ✅ |
 | T14 | Web: detalhes do jogo e explicação TF-IDF/BM25 | T02, T04 | 2 | 29/11 | agente | ✅ |
 | T15 | Reviews do treino no texto do item (TF-IDF e BM25, validação) | T02, T03 | 2 | 27/11 | agente | ✅ |
+| T16 | Web: aba "Comparar texto" (sem x com reviews, partes identificadas) | T14, T15 | 2 | 27/11 | agente | ✅ |
 | D01 | Seções 1 e 7 | — | 1 | 29/11 | agente + Matheus | ⬜ |
 | D02 | Fluxogramas | T00 | 2 | 01/12 | agente | ⬜ |
 | D03 | Seções 2 a 6 e 8 | T11, T05 | 4 | 02/12 | agente + dupla | ⬜ |
@@ -214,6 +215,12 @@ Roteiro da apresentação, demo ensaiada com consultas escolhidas e capturas de 
 **Escreve:** `src/dados/gerar_com_reviews.py`, `src/avaliacao/com_reviews.py`, `tests/test_com_reviews.py`, `docs/notas/T15.md`.
 **Fazer:** variante do catálogo com até 10 reviews do **treino** mais votadas (`helpful_vote`; 100 caracteres ou mais, todas as notas, até 500 caracteres cada) após título, *features* e descrição; comparar TF-IDF e BM25 com e sem reviews na validação, com os parâmetros atuais. Saídas só em `artefatos/com_reviews_uteis/` (a primeira versão, com as 10 recentes, fica em `com_reviews/`); o catálogo principal não muda.
 **Pronto quando:** testes contra vazamento passam e a nota traz a comparação pareada por segmento e o custo (índice e latência).
+
+## T16 — Web: aba "Comparar texto"
+
+**Escreve:** `src/dados/segmentos.py`, `src/web/`, `tests/test_segmentos.py`, `tests/test_web.py`, `docs/notas/T16.md`, `docs/figuras/web/04_comparar_texto.png`.
+**Fazer:** na página do jogo, mostrar lado a lado o texto sem e com reviews, marcando de forma discreta título, *features*, descrição e reviews. As fronteiras vêm de `com_reviews_uteis/segmentos.parquet`, que deve reproduzir exatamente os dois catálogos.
+**Pronto quando:** testes passam, a conferência cobre todos os jogos e a tela funciona sem o arquivo.
 
 ## Modelo de instrução para o agente
 

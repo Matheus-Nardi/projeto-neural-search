@@ -106,6 +106,8 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 - **Feito (26/11):** seção 3.6 (demo) no texto local e no Google Docs, com capturas novas.
 - **Decidido (27/11):** escopo da comparação: TF-IDF, BM25 e **BGE-M3** (denso, único modelo neural, limite de 2.048 tokens), cada um **sem** e **com** reviews do treino (10 mais votadas por jogo, até 500 caracteres cada). MiniLM e BLaIR saem do plano principal (MiniLM como reserva se o BGE-M3 não rodar até 28/11).
 - **Feito (27/11):** T15, catálogo com as reviews mais votadas (`artefatos/com_reviews_uteis/`) e TF-IDF e BM25 na validação (Recall@100: BM25 0,449; TF-IDF 0,428). Branch integrado no `main`. **Falta:** enviar o catálogo ao Italo.
+- **Feito (27/11):** T16, aba "Comparar texto" na página do jogo (texto sem e com reviews, partes identificadas). Requer `python -m src.dados.segmentos`.
+- **Feito (27/11):** T08, parte 1: página `/metricas` comparando sem e com reviews (validação). **Falta:** `/comparar` e a revisão da dupla nas duas telas.
 
 ## Pendências
 

@@ -12,6 +12,10 @@ Sugestões do orquestrador ainda **não decididas**. Quando decidir, registrar n
 
 ## A fazer
 
+- Revisar em dupla a aba "Comparar texto" e a página `/metricas` (integradas em 27/11).
+- BGE-M3 na `/metricas`: rodar `avaliar` com `bge` e `bge_reviews`; falta o IC pareado sem x com reviews.
+- Italo (se for usar a aba): rodar `python -m src.dados.segmentos` ou receber `segmentos.parquet`.
+
 - Escopo de 27/11 (sem e com reviews; BGE-M3): levar às seções 2, 3, 5, 6 e 7, incluindo a limitação do `helpful_vote` e o prejuízo aos itens novos.
 - Italo: enviar `catalogo_com_reviews.zip` e rodar o BGE-M3 nos dois catálogos (I01).
 
