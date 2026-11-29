@@ -2,6 +2,7 @@
 @font-face { font-family: "Figtree"; src: url("/static/figtree.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
 :root { --sombra: 0 1px 2px rgba(15,17,17,.06), 0 1px 8px rgba(15,17,17,.05); --sombra-alta: 0 14px 34px rgba(15,17,17,.16); }
 html, body { font-family: "Figtree", Arial, sans-serif; background: #eef1f2; font-variant-numeric: tabular-nums; }
+body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* cabeçalho em uma linha só */
@@ -25,7 +26,8 @@ html, body { font-family: "Figtree", Arial, sans-serif; background: #eef1f2; fon
 @keyframes correr { from { left: -35%; } to { left: 100%; } }
 #resultados-busca.htmx-request { opacity: .5; }
 
-.conteudo-principal { max-width: 1360px; padding: 24px 28px 48px; }
+.conteudo-principal { flex: 1 0 auto; width: 100%; max-width: 1360px; padding: 24px 28px 48px; }
+.rodape-simples { margin-top: auto; }
 
 /* destaque da página inicial */
 .destaque-loja { display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; align-items: center; background: radial-gradient(120% 140% at 85% 20%, #33475e 0%, #19222e 60%); color: #fff; border-radius: 20px; padding: 40px 44px; margin-bottom: 36px; overflow: hidden; }
