@@ -9,7 +9,9 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse
 
 from src.web.dependencias import contexto_base, obter_estado, templates
+from src.web.explicacao import CATALOGO_COM
 from src.web.motores import rotulo_motor
+from src.web.reviews import METODOS_COM_REVIEWS, movimento
 from src.web.rotas.loja import EXEMPLOS_CONSULTA
 
 router = APIRouter()
@@ -58,16 +60,39 @@ def _anotar_termos(buscador: Any, consulta: str, itens: list[dict[str, Any]]) ->
         item["termos"] = [t["termo"] for t in termos[:3]]
 
 
+def _marcar_movimento(
+    sem_reviews: Any, consulta: str, itens: list[dict[str, Any]], k: int
+) -> dict[str, int]:
+    """Compara com a mesma busca sem reviews (top 100) e anota o selo de cada card."""
+    antes = {r.parent_asin: int(r.posicao) for r in sem_reviews.buscar(consulta, 100)}
+    for item in itens:
+        item["movimento"] = movimento(item["posicao_busca"], antes.get(item["parent_asin"]), k)
+    lista_sem = {a for a, p in antes.items() if p <= k}
+    lista_com = {item["parent_asin"] for item in itens}
+    return {"entraram": len(lista_com - lista_sem), "sairam": len(lista_sem - lista_com)}
+
+
 @router.get("/buscar", response_class=HTMLResponse)
 def buscar_jogos(
     request: Request,
     q: str = Query(default="", max_length=2000),
     metodo: str = Query(default=""),
     k: int = Query(default=20, ge=1, le=100),
+    catalogo: str = Query(default="", max_length=10),
 ) -> HTMLResponse:
-    """Executa a busca no motor escolhido e renderiza página ou parcial HTMX."""
+    """Executa a busca no motor escolhido e renderiza página ou parcial HTMX.
+
+    ``catalogo=com`` troca o índice pelo do catálogo com reviews (T17) e marca em
+    cada card o movimento em relação à mesma busca sem reviews.
+    """
     estado = obter_estado(request)
     consulta = q.strip()
+    indices = estado.com_reviews
+    opcao_reviews = bool(indices and indices.disponivel)
+    # A escolha fica guardada mesmo num método sem texto (popularidade) para voltar depois
+    catalogo_pedido = CATALOGO_COM if (catalogo == CATALOGO_COM and opcao_reviews) else ""
+    situacao_reviews: str | None = None
+    resumo_reviews: dict[str, int] | None = None
 
     metodo_escolhido = metodo.strip() or estado.motores.motor_padrao()
     erro_motor: str | None = None
@@ -83,17 +108,26 @@ def buscar_jogos(
         motor_falso_usado = estado.motores.usando_motor_falso
     elif consulta:
         buscador = estado.motores.registro.obter(metodo_escolhido)
-        t0 = time.perf_counter()
-        brutos = buscador.buscar(consulta, k)
-        tempo_ms = (time.perf_counter() - t0) * 1000.0
+        sem_reviews = buscador
+        if catalogo_pedido and metodo_escolhido in METODOS_COM_REVIEWS:
+            buscador = indices.obter(metodo_escolhido)  # None enquanto o índice é construído
+            if buscador is None:
+                situacao_reviews = indices.estado(metodo_escolhido)
 
-        fonte_catalogo = (
-            estado.motores.catalogo_falso
-            if motor_falso_usado
-            else estado.catalogo.itens_por_asin
-        )
-        resultados = _enriquecer_resultados(brutos, fonte_catalogo)
-        _anotar_termos(buscador, consulta, resultados)
+        if buscador is not None:
+            t0 = time.perf_counter()
+            brutos = buscador.buscar(consulta, k)
+            tempo_ms = (time.perf_counter() - t0) * 1000.0
+
+            fonte_catalogo = (
+                estado.motores.catalogo_falso
+                if motor_falso_usado
+                else estado.catalogo.itens_por_asin
+            )
+            resultados = _enriquecer_resultados(brutos, fonte_catalogo)
+            _anotar_termos(buscador, consulta, resultados)
+            if buscador is not sem_reviews:
+                resumo_reviews = _marcar_movimento(sem_reviews, consulta, resultados, k)
 
     ctx = contexto_base(
         request,
@@ -114,6 +148,14 @@ def buscar_jogos(
             "tempo_ms": tempo_ms,
             "erro_motor": erro_motor,
             "exemplos_consulta": EXEMPLOS_CONSULTA,
+            "opcao_reviews": opcao_reviews,
+            "catalogo": catalogo_pedido,
+            "metodo_com_reviews": metodo_escolhido in METODOS_COM_REVIEWS,
+            # O link dos cards só leva o catálogo quando ele foi de fato aplicado
+            "catalogo_cards": catalogo_pedido if metodo_escolhido in METODOS_COM_REVIEWS else "",
+            "situacao_reviews": situacao_reviews,
+            "erro_reviews": indices.erro(metodo_escolhido) if indices else None,
+            "resumo_reviews": resumo_reviews,
         }
     )
 
