@@ -108,6 +108,10 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 - **Feito (27/11):** T15, catálogo com as reviews mais votadas (`artefatos/com_reviews_uteis/`) e TF-IDF e BM25 na validação (Recall@100: BM25 0,449; TF-IDF 0,428). Branch integrado no `main`. **Falta:** enviar o catálogo ao Italo.
 - **Feito (27/11):** T16, aba "Comparar texto" na página do jogo (texto sem e com reviews, partes identificadas). Requer `python -m src.dados.segmentos`.
 - **Feito (27/11):** T08, parte 1: página `/metricas` comparando sem e com reviews (validação). **Falta:** `/comparar` e a revisão da dupla nas duas telas.
+- **Feito (29/11):** `/metricas` redesenhada (cards, gráficos com cor por versão do texto e aviso de *cold-start*) e barra de score removida dos cards.
+- **Feito (29/11):** T17, opção "Sem reviews | Com reviews" em `/buscar`, com subiu, caiu e entrou. O índice com reviews é montado no primeiro uso; para montar na subida, `PROJETO_REVIEWS_NA_SUBIDA=1`.
+- **Aguardando (29/11):** embeddings do Italo (em geração).
+- **A decidir:** montar o índice com reviews sempre na subida; recolher o IC e as métricas secundárias na tela; unificar cores e formato pt-BR.
 
 ## Pendências
 

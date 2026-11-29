@@ -39,6 +39,7 @@ Status: ⬜ a fazer · 🟦 em andamento · ✅ integrada · ⛔ bloqueada. Só 
 | T14 | Web: detalhes do jogo e explicação TF-IDF/BM25 | T02, T04 | 2 | 29/11 | agente | ✅ |
 | T15 | Reviews do treino no texto do item (TF-IDF e BM25, validação) | T02, T03 | 2 | 27/11 | agente | ✅ |
 | T16 | Web: aba "Comparar texto" (sem x com reviews, partes identificadas) | T14, T15 | 2 | 27/11 | agente | ✅ |
+| T17 | Web: opção "com reviews" na busca | T15, T16 | 2 | 29/11 | agente | ✅ |
 | D01 | Seções 1 e 7 | — | 1 | 29/11 | agente + Matheus | ⬜ |
 | D02 | Fluxogramas | T00 | 2 | 01/12 | agente | ⬜ |
 | D03 | Seções 2 a 6 e 8 | T11, T05 | 4 | 02/12 | agente + dupla | ⬜ |
