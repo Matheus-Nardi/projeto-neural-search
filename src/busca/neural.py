@@ -59,6 +59,16 @@ class BuscadorNeural:
         self._qdrant = None
         self._precalculado: dict[str, list[Resultado]] | None = None
         self.ultima_origem: str = ""          # "qdrant", "exata" ou "pre-calculado" (mostrado na demo)
+        # Só na demo (decisão E2, 02/12): esconde os jogos sem título. Um deles (B00GQFXGDG) não tem texto nenhum e
+        # o vetor "vazio" fica perto de tudo: aparece em 1º em ~31% das buscas da F2. A avaliação NÃO filtra.
+        self.ocultos: set[str] = set()
+        cat = self.dir_artefatos / "catalogo.parquet"
+        if cat.exists():
+            try:
+                c = pd.read_parquet(cat, columns=["parent_asin", "titulo"])
+                self.ocultos = set(c.loc[c["titulo"].fillna("").astype(str).str.strip() == "", "parent_asin"].astype(str))
+            except (KeyError, ValueError):
+                pass
 
     # ------------------------------------------------------------ modelo
     def _carregar_codificador(self) -> Callable[[str], np.ndarray] | None:
@@ -133,6 +143,10 @@ class BuscadorNeural:
                             Resultado(str(a), int(p), float(s)) for a, p, s in zip(g["parent_asin"], g["posicao"], g["score"])]
         return self._precalculado
 
+    def _sem_ocultos(self, res: list[Resultado], k: int) -> list[Resultado]:
+        res = [r for r in res if r.parent_asin not in self.ocultos][:k]
+        return [Resultado(r.parent_asin, i + 1, r.score) for i, r in enumerate(res)]
+
     def buscar(self, consulta: str, k: int) -> list[Resultado]:
         consulta = (consulta or "").strip()
         if not consulta or k <= 0:
@@ -140,8 +154,8 @@ class BuscadorNeural:
         codificar = self._carregar_codificador()
         if codificar is None:
             self.ultima_origem = "pre-calculado"
-            return self._resultados_precalculados().get(consulta, [])[:k]
-        return self.buscar_vetor(codificar(consulta), k)
+            return self._sem_ocultos(self._resultados_precalculados().get(consulta, []), k)
+        return self._sem_ocultos(self.buscar_vetor(codificar(consulta), k + len(self.ocultos)), k)
 
 
 def registrar(dir_artefatos: Path | None = None) -> None:

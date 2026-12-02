@@ -227,3 +227,10 @@ Todos os comandos rodam a partir do worktree, com `$PY` (§0) e `$T = artefatos/
 - **D7** reranker no teste: só se o IC 95% do NDCG@10 contra a F2 ficar todo acima de zero na validação.
 - **D9** demo com a F2 (coleção no Qdrant + consulta vetorizada pelo modelo da F2). **D10** página `/experimentos` e F2 na `/metricas`. **D11** ANN × exata com os vetores da F2.
 - **D8** lista fechada do teste aprovada pelo Matheus (02/12): popularidade, TF-IDF, BM25; BM25 + 10 reviews, ajustado, ajustado + 10 reviews, + todas as reviews; BGE-M3 base e F2, sem e com reviews; o melhor híbrido sem popularidade e o H8; F2 + reranker só se passar na D7.
+
+## 02/12, noite — E1, E2 e reranker
+
+- **D6 aplicada:** reranker ajustado interrompido no passo ~2.415 (17:28). Amostra de 1.000 consultas: sem treino 0,159; passo 1.145 0,272; passo 2.290 0,267; F2 sozinha 0,306. A perda de treino seguia caindo (0,56 → 0,34): decorando os pares. Fica o passo 1.145. **D7:** não entra no teste. *(seções 3, 6, 7)*
+- **E1** melhor híbrido sem popularidade no teste: **H7** (F2 + F2 com reviews + BM25 com todas, 0,640 / 0,302). Todos os híbridos ficam a menos de 0,01 de Recall@100 entre si (empate pela regra); decide o NDCG@10.
+- **E2** jogo sem texto `B00GQFXGDG` (1º em ~31% das buscas da F2): **mantido no teste** (filtrar agora seria mudar o método depois de ver a validação; vai para a seção 7) e **escondido só na demo**, com os outros 2 jogos sem título.
+- Lista final do teste (13): P0, T0, B1, B6, B4, B17, B11, N0, N1, FT-F2, N5, H7, H8.

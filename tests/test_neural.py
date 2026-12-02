@@ -69,3 +69,12 @@ def test_registrar_sem_vetores_nao_registra(tmp_path, monkeypatch):
     _artefatos(tmp_path)
     neural.registrar(tmp_path)
     assert "neural" in reg
+
+
+def test_jogos_sem_titulo_ficam_fora_da_demo(tmp_path):
+    m = _artefatos(tmp_path)
+    pd.DataFrame({"parent_asin": [f"J{i}" for i in range(6)], "titulo": ["", "B", "C", "D", "E", "F"]}).to_parquet(
+        tmp_path / "catalogo.parquet")
+    b = neural.BuscadorNeural(tmp_path, codificador=lambda _: m[0], usar_qdrant=False)
+    r = b.buscar("x", 3)
+    assert "J0" not in [x.parent_asin for x in r] and [x.posicao for x in r] == [1, 2, 3]
