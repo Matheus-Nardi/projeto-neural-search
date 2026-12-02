@@ -226,4 +226,4 @@ Todos os comandos rodam a partir do worktree, com `$PY` (§0) e `$T = artefatos/
 - **D6** reranker ajustado: na 1ª avaliação (passo 1.145, amostra de 1.000 consultas, F2 = 0,306) segue se NDCG@10 ≥ 0,29; entre 0,27 e 0,29, decide na 2ª; abaixo de 0,27, para.
 - **D7** reranker no teste: só se o IC 95% do NDCG@10 contra a F2 ficar todo acima de zero na validação.
 - **D9** demo com a F2 (coleção no Qdrant + consulta vetorizada pelo modelo da F2). **D10** página `/experimentos` e F2 na `/metricas`. **D11** ANN × exata com os vetores da F2.
-- **Falta:** D8, a lista fechada de métodos do teste, com o Matheus.
+- **D8** lista fechada do teste aprovada pelo Matheus (02/12): popularidade, TF-IDF, BM25; BM25 + 10 reviews, ajustado, ajustado + 10 reviews, + todas as reviews; BGE-M3 base e F2, sem e com reviews; o melhor híbrido sem popularidade e o H8; F2 + reranker só se passar na D7.
