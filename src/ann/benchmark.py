@@ -257,7 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     validar_dataframe(contrato.reset_index(drop=True), "ann")
     contrato.to_parquet(saida / "ann.parquet", index=False)
     df.to_csv(saida / "ann_completo.csv", index=False)
-    grafico(df, config.RAIZ / "docs" / "figuras" / "ann_recall_latencia.png")
+    grafico(df, Path(__file__).resolve().parents[2] / "docs" / "figuras" / "ann_recall_latencia.png")
     info = {"modelo": a.modelo, "n_consultas": df.attrs["n_consultas"], "n_total_consultas_val": df.attrs["n_total_consultas"],
             "n_itens": df.attrs["n_itens"], "args": vars(a), "faiss": faiss.__version__, "numpy": np.__version__,
             "python": platform.python_version(), "cpu": _cpu(), "threads_busca": 1, "threads_construcao_faiss": 16, "tempo_total_s": round(time.time() - t0, 1),
