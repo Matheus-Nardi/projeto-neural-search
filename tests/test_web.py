@@ -708,7 +708,7 @@ def test_comparar_texto_sem_e_com_consulta_preserva_busca_e_escapa_html(pasta_de
         assert 'href="/jogo/B0FARM0001?q=farm&amp;metodo=bm25"' in html
         assert 'aria-current="page">Comparar texto</a>' in html
         assert "Sem reviews" in html and "Com reviews" in html
-        assert "A busca da loja continua usando a versão" in html
+        assert "A busca usa a versão <strong>sem reviews</strong> por padrão" in html
         assert "Título" in html and "Features" in html and "Descrição" in html
         assert "Review #1" in html
         assert "14 votos" in html

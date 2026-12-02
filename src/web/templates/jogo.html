@@ -61,6 +61,7 @@
   <input type="text" name="q" value="{{ consulta }}" maxlength="2000" aria-label="Outra busca para explicar neste jogo"
          placeholder="Testar outra busca neste jogo (em inglês)" class="jogo-consulta-input">
   {% if metodo_origem %}<input type="hidden" name="metodo" value="{{ metodo_origem }}">{% endif %}
+  {% if catalogo %}<input type="hidden" name="catalogo" value="com">{% endif %}
   <button type="submit" class="btn-acao-primaria">Explicar</button>
 </form>
 {% endmacro %}
@@ -187,8 +188,8 @@
     <div>
       <h2 class="titulo-secao">Texto que a busca lê nas duas versões</h2>
       <p class="comparar-nota">
-        A busca da loja continua usando a versão <strong>sem reviews</strong>;
-        a segunda versão faz parte do experimento offline (até 10 reviews do treino mais votadas, teto de 500 caracteres cada).
+        A busca usa a versão <strong>sem reviews</strong> por padrão; a versão com reviews (até 10 reviews do treino mais votadas, teto de 500 caracteres cada)
+        entra quando se escolhe <strong>Com reviews</strong> na página de busca.{% if catalogo %} A busca que trouxe você aqui usou a versão com reviews.{% endif %}
       </p>
     </div>
     <ul class="seg-legenda" aria-label="Legenda das partes do texto">
@@ -282,6 +283,7 @@
 <div class="porque-consulta">
   <h2 class="titulo-secao">Por que este jogo combina com a busca</h2>
   <q class="consulta-exibida">{{ consulta }}</q>
+  {% if catalogo %}<p class="catalogo-nota">Texto <strong>com reviews do treino</strong>, o mesmo catálogo da busca: posição, score e destaques abaixo usam esse texto.</p>{% endif %}
 </div>
 
 {% if origem_nao_lexica %}

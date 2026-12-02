@@ -14,6 +14,8 @@ from markupsafe import Markup, escape
 from src.web.motores import rotulo_motor
 
 METODOS_LEXICOS = ("tfidf", "bm25")
+# Valor de ``?catalogo=`` que liga o catálogo com reviews (T17); o padrão é sem reviews
+CATALOGO_COM = "com"
 TOP_POSICAO = 100
 # Limite do trecho da consulta que vai no link (o servidor aceita ~16 KB de requisição)
 LIMITE_QUERY_NO_LINK = 6000
@@ -22,7 +24,7 @@ CORES_TERMOS = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#4a3aa7", "#e87ba4"
 COR_OUTROS = "#9aa3a8"
 
 
-def parametros_query(consulta: str, metodo: str = "") -> str:
+def parametros_query(consulta: str, metodo: str = "", catalogo: str = "") -> str:
     """Codifica ``q`` (e ``metodo``) para URL, truncando consultas enormes.
 
     Consultas muito longas (ex.: 2000 emojis = ~24 mil caracteres codificados)
@@ -39,15 +41,17 @@ def parametros_query(consulta: str, metodo: str = "") -> str:
     params = {"q": consulta[:corte].strip()}
     if metodo:
         params["metodo"] = metodo
+    if catalogo == CATALOGO_COM:
+        params["catalogo"] = catalogo
     return urlencode(params)
 
 
-def link_jogo(parent_asin: str, consulta: str = "", metodo: str = "") -> str:
-    """Monta ``/jogo/{asin}`` levando a consulta e o método (codificados)."""
+def link_jogo(parent_asin: str, consulta: str = "", metodo: str = "", catalogo: str = "") -> str:
+    """Monta ``/jogo/{asin}`` levando a consulta, o método e o catálogo (codificados)."""
     base = f"/jogo/{quote(str(parent_asin), safe='')}"
     if not (consulta or "").strip():
         return base
-    return f"{base}?{parametros_query(consulta, metodo)}"
+    return f"{base}?{parametros_query(consulta, metodo, catalogo)}"
 
 
 def link_aba_jogo(
@@ -55,6 +59,7 @@ def link_aba_jogo(
     aba: str = "detalhes",
     consulta: str = "",
     metodo: str = "",
+    catalogo: str = "",
 ) -> str:
     """Monta o link de uma aba da página do jogo preservando busca e método."""
     base = f"/jogo/{quote(str(parent_asin), safe='')}"
@@ -64,7 +69,7 @@ def link_aba_jogo(
     consulta_limpa = (consulta or "").strip()
     metodo_limpo = (metodo or "").strip()
     if consulta_limpa:
-        partes.append(parametros_query(consulta_limpa, metodo_limpo))
+        partes.append(parametros_query(consulta_limpa, metodo_limpo, catalogo))
     elif metodo_limpo:
         partes.append(urlencode({"metodo": metodo_limpo}))
     return f"{base}?{'&'.join(partes)}" if partes else base

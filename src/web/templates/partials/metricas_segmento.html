@@ -97,15 +97,16 @@
             {% else %}
               {% for b in gr.barras %}
               <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}"
-                    rx="4" fill="{{ b.fill }}" stroke="{{ b.stroke }}" stroke-width="1.5">
+                    rx="4" fill="{{ b.fill }}">
                 <title>{{ gr.rotulo }} — {{ b.tipo }}: {{ b.valor_completo }}</title>
               </rect>
               <text x="{{ b.label_x }}" y="{{ b.label_y }}" text-anchor="middle" class="svg-valor">
                 {{ b.valor_fmt }}
               </text>
+              <text x="{{ b.label_x }}" y="{{ g.y_base + 16 }}" text-anchor="middle" class="svg-versao">{{ b.curto }}</text>
               {% endfor %}
             {% endif %}
-            <text x="{{ gr.centro_x }}" y="{{ g.y_base + 22 }}" text-anchor="middle" class="svg-metodo">
+            <text x="{{ gr.centro_x }}" y="{{ g.y_base + 38 }}" text-anchor="middle" class="svg-metodo">
               {{ gr.rotulo }}
             </text>
           {% endfor %}

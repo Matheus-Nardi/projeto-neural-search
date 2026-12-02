@@ -1,0 +1,162 @@
+"""Catálogo com reviews na busca (T17): segundo índice, carregado sob demanda.
+
+Os motores sem reviews são os do registro da loja. Os motores com reviews
+(``artefatos/com_reviews_uteis/catalogo.parquet``) só são construídos, numa
+thread, quando alguém escolhe "Com reviews" pela primeira vez: a loja não espera
+nada na subida e não gasta memória se ninguém usar a opção.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+from src.busca._comum import resolver_dir_artefatos
+
+logger = logging.getLogger(__name__)
+
+SUBDIR_COM_REVIEWS = "com_reviews_uteis"
+# Só os motores que leem o texto do jogo têm versão com reviews
+METODOS_COM_REVIEWS = ("bm25", "tfidf")
+# "1" constrói os dois índices com reviews já na subida (útil antes da apresentação)
+VAR_NA_SUBIDA = "PROJETO_REVIEWS_NA_SUBIDA"
+
+
+def _classe_motor(metodo: str) -> Any:
+    if metodo == "bm25":
+        from src.busca.bm25 import BuscadorBM25
+
+        return BuscadorBM25
+    from src.busca.tfidf import BuscadorTFIDF
+
+    return BuscadorTFIDF
+
+
+class IndicesComReviews:
+    """Motores BM25 e TF-IDF sobre o catálogo com reviews, construídos em segundo plano."""
+
+    def __init__(self, pasta: Path | None) -> None:
+        self.pasta = pasta
+        self._motores: dict[str, Any] = {}
+        self._erros: dict[str, str] = {}
+        self._threads: dict[str, threading.Thread] = {}
+        self._trava = threading.Lock()
+
+    @property
+    def disponivel(self) -> bool:
+        return self.pasta is not None and (self.pasta / "catalogo.parquet").exists()
+
+    def estado(self, metodo: str) -> str:
+        """``pronto``, ``carregando``, ``erro``, ``parado`` ou ``ausente``."""
+        if not self.disponivel or metodo not in METODOS_COM_REVIEWS:
+            return "ausente"
+        if metodo in self._motores:
+            return "pronto"
+        if metodo in self._erros:
+            return "erro"
+        if metodo in self._threads:
+            return "carregando"
+        return "parado"
+
+    def obter(self, metodo: str) -> Any | None:
+        """Motor pronto ou ``None``; se ainda não começou, dispara a construção."""
+        if metodo not in self._motores:
+            self.iniciar(metodo)
+        return self._motores.get(metodo)
+
+    def iniciar(self, metodo: str) -> None:
+        """Começa a construir o índice do método numa thread (uma vez só)."""
+        if self.estado(metodo) != "parado":
+            return
+        with self._trava:
+            if metodo in self._threads:
+                return
+            thread = threading.Thread(
+                target=self._construir, args=(metodo,), name=f"reviews-{metodo}", daemon=True
+            )
+            self._threads[metodo] = thread
+        thread.start()
+
+    def _construir(self, metodo: str) -> None:
+        t0 = time.perf_counter()
+        try:
+            motor = _classe_motor(metodo)(self.pasta)
+        except Exception as exc:  # a busca mostra o erro; a loja segue
+            logger.exception("Falha ao construir o índice com reviews (%s).", metodo)
+            self._erros[metodo] = str(exc)
+            return
+        self._motores[metodo] = motor
+        logger.warning("Índice com reviews (%s) pronto em %.1f s.", metodo, time.perf_counter() - t0)
+
+    def esperar(self, metodo: str | None = None, timeout: float | None = None) -> None:
+        """Bloqueia até o(s) índice(s) ficarem prontos (usado nos testes)."""
+        for nome, thread in list(self._threads.items()):
+            if metodo is None or nome == metodo:
+                thread.join(timeout)
+
+    def erro(self, metodo: str) -> str | None:
+        return self._erros.get(metodo)
+
+    def texto(self, parent_asin: str, segmentos: Any = None) -> str | None:
+        """Texto do jogo no catálogo com reviews (para o destaque na página do jogo).
+
+        Usa ``segmentos.parquet`` (T16, ~0,1 s) quando existe: as partes unidas por
+        espaço reproduzem o catálogo com reviews. Sem ele, lê o catálogo (~0,8 s).
+        """
+        if not self.disponivel:
+            return None
+        if segmentos is not None and segmentos.disponivel:
+            jogo = segmentos.obter_jogo(parent_asin)
+            if jogo is not None:
+                return " ".join(p["texto"] for p in [*jogo["partes_sem"], *jogo["reviews"]])
+        df = pd.read_parquet(
+            self.pasta / "catalogo.parquet",
+            columns=["texto"],
+            filters=[("parent_asin", "==", str(parent_asin))],
+        )
+        return None if df.empty else str(df["texto"].iloc[0] or "")
+
+
+class RegistroComReviews:
+    """Imita o registro de motores (``in`` e ``obter``) com os motores com reviews."""
+
+    def __init__(self, indices: IndicesComReviews) -> None:
+        self.indices = indices
+
+    def __contains__(self, metodo: str) -> bool:
+        return self.indices.obter(metodo) is not None
+
+    def obter(self, metodo: str) -> Any:
+        return self.indices.obter(metodo)
+
+
+def carregar_indices_com_reviews(dir_artefatos: Path | None = None) -> IndicesComReviews:
+    """Cria o gerenciador; com ``PROJETO_REVIEWS_NA_SUBIDA=1`` já começa a construir."""
+    pasta = resolver_dir_artefatos(dir_artefatos) / SUBDIR_COM_REVIEWS
+    indices = IndicesComReviews(pasta if pasta.is_dir() else None)
+    if os.environ.get(VAR_NA_SUBIDA, "").strip() == "1":
+        for metodo in METODOS_COM_REVIEWS:
+            indices.iniciar(metodo)
+    return indices
+
+
+def movimento(posicao: int, antes: int | None, tamanho_lista: int) -> dict[str, Any]:
+    """Selo do card: compara a posição com reviews com a da mesma busca sem reviews.
+
+    ``antes`` é a posição sem reviews no top 100 (``None`` = fora dele). "Entrou"
+    quer dizer que o jogo não estava na lista exibida sem reviews.
+    """
+    if antes is None or antes > tamanho_lista:
+        era = "fora do top 100" if antes is None else f"#{antes}"
+        return {"tipo": "entrou", "texto": "entrou", "titulo": f"Sem reviews: {era}"}
+    if posicao < antes:
+        return {"tipo": "subiu", "texto": f"subiu {antes - posicao}", "titulo": f"Sem reviews: #{antes}"}
+    if posicao > antes:
+        return {"tipo": "caiu", "texto": f"caiu {posicao - antes}", "titulo": f"Sem reviews: #{antes}"}
+    return {"tipo": "manteve", "texto": "manteve", "titulo": f"Sem reviews: #{antes}"}

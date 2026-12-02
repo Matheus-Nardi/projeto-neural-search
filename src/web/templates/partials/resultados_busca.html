@@ -1,4 +1,6 @@
-<section id="resultados-busca" aria-live="polite">
+{% set qs_catalogo = "&catalogo=com" if catalogo else "" %}
+<section id="resultados-busca" aria-live="polite"
+  {% if situacao_reviews in ("carregando", "parado") %}hx-get="/buscar?q={{ consulta | urlencode }}&metodo={{ metodo_selecionado | urlencode }}{{ qs_catalogo }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
   {% if erro_motor %}
   <div class="estado-erro" role="alert">
     <strong>Motor indisponível:</strong> {{ erro_motor }}
@@ -11,7 +13,7 @@
     <p class="subtitulo-secao">Digite na barra acima ou comece por um destes:</p>
     <div class="atalhos-consulta">
       {% for exemplo in exemplos_consulta %}
-      <a class="chip-consulta" href="/buscar?q={{ exemplo | urlencode }}&metodo={{ metodo_selecionado | urlencode }}">{{ exemplo }}</a>
+      <a class="chip-consulta" href="/buscar?q={{ exemplo | urlencode }}&metodo={{ metodo_selecionado | urlencode }}{{ qs_catalogo }}">{{ exemplo }}</a>
       {% endfor %}
     </div>
   </div>
@@ -20,9 +22,9 @@
     <div class="resumo-busca-texto">
       <h1>“{{ consulta | resumo(110) }}”</h1>
       <p>
-        {{ resultados | length }} resultado(s)
+        {% if not situacao_reviews %}{{ resultados | length }} resultado(s){% endif %}
         {% if exibir_dados_teste or usando_motor_falso %}<span class="selo-teste">dados de teste</span>{% endif %}
-        <a class="btn-limpar" href="/buscar?metodo={{ metodo_selecionado | urlencode }}">Limpar busca</a>
+        <a class="btn-limpar" href="/buscar?metodo={{ metodo_selecionado | urlencode }}{{ qs_catalogo }}">Limpar busca</a>
       </p>
     </div>
     {% if tempo_ms is not none %}
@@ -33,23 +35,57 @@
     {% endif %}
   </div>
 
+  <div class="busca-controles">
   <nav class="abas-metodo" aria-label="Método de busca">
     {% for motor in motores %}
-    <a href="/buscar?q={{ consulta | urlencode }}&metodo={{ motor.nome | urlencode }}"
+    <a href="/buscar?q={{ consulta | urlencode }}&metodo={{ motor.nome | urlencode }}{{ qs_catalogo }}"
        class="metodo-{{ motor.nome }}" {% if motor.nome == metodo_selecionado %}aria-current="true"{% endif %}>{{ motor.rotulo }}</a>
     {% endfor %}
   </nav>
 
+  {% if opcao_reviews %}
+  {% set url_base = "/buscar?q=" ~ (consulta | urlencode) ~ "&metodo=" ~ (metodo_selecionado | urlencode) %}
+  <div class="catalogo-opcao" role="group" aria-label="Texto usado para descrever cada jogo">
+    <span class="catalogo-rotulo">Texto do jogo</span>
+    {% if metodo_com_reviews %}
+    <span class="segmentado">
+      <a href="{{ url_base }}" class="{% if not catalogo %}ativo{% endif %}"{% if not catalogo %} aria-current="true"{% endif %}>Sem reviews</a>
+      <a href="{{ url_base }}&catalogo=com" class="{% if catalogo %}ativo{% endif %}"{% if catalogo %} aria-current="true"{% endif %}>Com reviews</a>
+    </span>
+    {% else %}
+    <span class="segmentado desabilitado" title="Popularidade não lê o texto do jogo">
+      <span class="ativo">Sem reviews</span><span>Com reviews</span>
+    </span>
+    <small class="catalogo-motivo">não se aplica: este método não lê o texto</small>
+    {% endif %}
+  </div>
+  {% endif %}
+  </div>
+
+  {% if resumo_reviews %}
+  <p class="resumo-reviews">Com reviews do treino no texto, {{ resumo_reviews.entraram }} {{ "jogo entrou" if resumo_reviews.entraram == 1 else "jogos entraram" }} e {{ resumo_reviews.sairam }} {{ "saiu" if resumo_reviews.sairam == 1 else "saíram" }} desta lista, em relação à mesma busca sem reviews.</p>
+  {% endif %}
+
+  {% if situacao_reviews in ("carregando", "parado") %}
+  <div class="estado-vazio carregando-reviews" role="status">
+    <span class="girando" aria-hidden="true"></span>
+    <div>
+      <h2>Preparando o índice com reviews do {{ rotulo_metodo }}</h2>
+      <p class="subtitulo-secao">Só na primeira vez; depois ele fica em memória. Os resultados aparecem aqui sozinhos.</p>
+    </div>
+  </div>
+  {% elif situacao_reviews == "erro" %}
+  <div class="estado-erro" role="alert"><strong>Índice com reviews indisponível:</strong> {{ erro_reviews }}</div>
+  {% endif %}
+
   {% if resultados %}
   <div class="grade-jogos grade-entrada" aria-label="Resultados da busca">
-    {% set maximo = resultados[0].score %}
     {% for item in resultados %}
     {% set posicao = item.posicao_busca %}
-    {% set relevancia = (item.score / maximo * 100) if maximo > 0 else none %}
     {% include "partials/card_jogo.html" %}
     {% endfor %}
   </div>
-  {% elif not erro_motor %}
+  {% elif not erro_motor and not situacao_reviews %}
   <div class="estado-vazio">
     <h2>Nenhum jogo retornado para "{{ consulta }}"</h2>
     <p class="subtitulo-secao">Tente outro termo em inglês ou altere o método.</p>

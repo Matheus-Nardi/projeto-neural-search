@@ -13,6 +13,7 @@ from fastapi.templating import Jinja2Templates
 from src.web.dados import LeitorSegmentos, RepositorioCatalogo
 from src.web.explicacao import link_jogo
 from src.web.motores import GerenciadorMotores
+from src.web.reviews import IndicesComReviews
 
 DIR_WEB = Path(__file__).resolve().parent
 DIR_TEMPLATES = DIR_WEB / "templates"
@@ -27,6 +28,8 @@ class EstadoWeb:
     catalogo: RepositorioCatalogo
     motores: GerenciadorMotores
     segmentos: LeitorSegmentos | None = None
+    # T17: índices sobre o catálogo com reviews, construídos sob demanda
+    com_reviews: IndicesComReviews | None = None
 
 
 def _filtro_preco_usd(valor: float | None) -> str:

@@ -17,6 +17,7 @@ from src.contratos import RegistroBuscadores
 from src.web.dados import carregar_leitor_segmentos, carregar_repositorio_catalogo
 from src.web.dependencias import DIR_STATIC, EstadoWeb
 from src.web.motores import carregar_motores
+from src.web.reviews import carregar_indices_com_reviews
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +70,7 @@ def criar_app(
             catalogo=catalogo,
             motores=motores,
             segmentos=segmentos,
+            com_reviews=carregar_indices_com_reviews(dir_artefatos),
         )
 
     @asynccontextmanager

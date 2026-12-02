@@ -354,6 +354,14 @@ Fonte: `docs/notas/tuning_*.csv`, `artefatos/` e código em `src/busca/`.
 - *(T16, aba "Comparar texto"; `python -m src.dados.segmentos`)* Vimos que juntar título, *features*, descrição e reviews reproduz exatamente os dois catálogos nos 46.533 jogos (conferido também pela coordenação). No Fallout 4 (Xbox One), as duas reviews mais votadas (776 e 287 votos, nota 1, set/2017) reclamam do código de DLC; uma cita a edição GOTY. → **Precisamos** declarar que `helpful_vote` traz reclamações sobre embalagem e edição, que não descrevem o jogo (um exemplo, sem medição da frequência). *(seções 2, 6, 7)*
 
 
+## Teste qualitativo: consulta em português nos motores léxicos (29/11/2026)
+
+- **Vi** que "jogo legal de fazenda com amigos" não traz jogo de fazenda no top 8 do BM25 nem do TF-IDF, com ou sem reviews: casam só `jogo`, `com`, `legal` (que em inglês é "jurídico", ex.: *Street Legal*) e `amigos` (ex.: *Velvet Assassin*, *Gourmania 3*). Em inglês ("fun farming game to play with friends"), o top 8 é de jogos de fazenda, com o score dominado por `farming` (no BM25, 94% ou mais do score nos resultados exibidos). → **Decidimos** apresentar os motores léxicos como dependentes do idioma e das palavras exatas; as reviews ampliam o vocabulário, mas não traduzem. Falta testar a mesma consulta no BGE-M3 (seções 6 e 7). É teste de uma consulta, não é métrica.
+
+## Busca com a opção "com reviews" na loja (29/11/2026)
+
+- **Vi** que, em "fun farming game to play with friends" (BM25), ligar as reviews leva *Farming Simulator 19 Platinum Edition (PS4)*, sem avaliações no treino, de #7 para #1. A explicação provável é a normalização por tamanho do BM25: o texto dele não muda, enquanto concorrentes com reviews ficam mais longos. → **Precisamos decidir** como explicar o cold-start: na média da validação os jogos novos caem com reviews, mas em consultas individuais podem subir. Subir ou cair numa busca livre não indica melhora, pois não há gabarito (seções 6 e 7).
+
 ## 2026-12-01 — Até onde os outros métodos melhoram? (Italo, só validação, 14.595 consultas)
 
 Scripts exploratórios na CPU, fora do repositório; nenhum resultado oficial foi alterado e o teste não foi lido. As referências oficiais foram reproduzidas (BM25 0,381 / 0,132; BM25 com 10 reviews 0,449 / 0,166). Escolhas pela metade A (Recall@100); números abaixo na validação inteira (Recall@100 / NDCG@10).

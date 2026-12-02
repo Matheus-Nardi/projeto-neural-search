@@ -108,7 +108,11 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 - **Feito (27/11):** T15, catálogo com as reviews mais votadas (`artefatos/com_reviews_uteis/`) e TF-IDF e BM25 na validação (Recall@100: BM25 0,449; TF-IDF 0,428). Branch integrado no `main`. **Falta:** enviar o catálogo ao Italo.
 - **Feito (27/11):** T16, aba "Comparar texto" na página do jogo (texto sem e com reviews, partes identificadas). Requer `python -m src.dados.segmentos`.
 - **Feito (27/11):** T08, parte 1: página `/metricas` comparando sem e com reviews (validação). **Falta:** `/comparar` e a revisão da dupla nas duas telas.
-- **Feito (01/12):** I03, 56 rodadas de comparação na validação (`docs/notas/I03.md`). **Decidir:** quais métodos vão ao teste. **Em andamento:** F2_rev e reranker (fila v7).
+- **Feito (29/11):** `/metricas` redesenhada (cards, gráficos com cor por versão do texto e aviso de *cold-start*) e barra de score removida dos cards.
+- **Feito (29/11):** T17, opção "Sem reviews | Com reviews" em `/buscar`, com subiu, caiu e entrou. O índice com reviews é montado no primeiro uso; para montar na subida, `PROJETO_REVIEWS_NA_SUBIDA=1`.
+- **Feito (30/11–02/12):** embeddings do Italo (BGE-M3 base, F2 e F2_rev, sem e com reviews; validação e teste) em `artefatos/vetores/`.
+- **A decidir:** montar o índice com reviews sempre na subida; recolher o IC e as métricas secundárias na tela; unificar cores e formato pt-BR.
+- **Feito (02/12):** I03 com 78 rodadas na validação (`docs/notas/I03.md`), incluindo a grade BM25 × neural. Decisões D1-D11 em `docs/notas/I02-plano-execucao.md`: **F2** como modelo neural principal; lista do teste aprovada pela dupla. **Em andamento:** reranker ajustado (filas v9 e v10), página `/experimentos` e demo com a F2.
 
 ## Pendências
 

@@ -36,7 +36,6 @@
 <section class="grade-jogos" aria-label="Catálogo de jogos populares">
   {% for item in populares %}
   {% set posicao = item.posicao_pop %}
-  {% set relevancia = none %}
   {% include "partials/card_jogo.html" %}
   {% endfor %}
 </section>

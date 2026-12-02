@@ -33,33 +33,63 @@
     {% if veredito.cartoes %}
     <div class="veredito-grade">
       {% for card in veredito.cartoes %}
-      <a href="/metricas?segmento={{ card.segmento }}#metricas-segmento-bloco"
-         class="veredito-card veredito-{{ card.classe }} {% if segmento_ativo == card.segmento %}selecionado{% endif %}">
+      <article class="veredito-card veredito-{{ card.classe }} {% if segmento_ativo == card.segmento %}selecionado{% endif %}">
         <div class="veredito-card-topo">
-          <span class="veredito-card-titulo">{{ card.titulo }}</span>
+          <a class="veredito-card-titulo" href="/metricas?segmento={{ card.segmento }}#metricas-segmento-bloco">{{ card.titulo }}</a>
           <span class="veredito-badge veredito-badge-{{ card.classe }}">{{ card.status_rotulo }}</span>
         </div>
         <p class="veredito-card-n">{{ card.n_consultas_fmt }} consultas na validação</p>
+        <p class="veredito-cabeca" aria-hidden="true"><span>Recall@100</span><span>sem → com reviews</span></p>
         <ul class="veredito-card-lista">
           {% for m in card.metodos %}
           <li>
-            <span class="veredito-metodo"><i class="ponto-metodo" style="background: {{ m.cor }}" aria-hidden="true"></i>{{ m.rotulo }}</span>
-            <span class="veredito-valores">
-              {% if m.r100_dif %}
-              <span>R@100: <strong>{{ m.r100_dif }}</strong>{% if m.r100_pct %} <small>({{ m.r100_pct }})</small>{% endif %}</span>
-              {% endif %}
-              {% if m.ndcg_dif %}
-              <span>NDCG@10: <strong>{{ m.ndcg_dif }}</strong>{% if m.ndcg_pct %} <small>({{ m.ndcg_pct }})</small>{% endif %}</span>
-              {% endif %}
-            </span>
+            <span class="veredito-metodo">{{ m.rotulo }}</span>
+            {% if m.r100_dif %}
+            <span class="veredito-antes">{{ m.r100_sem }}</span>
+            <span class="veredito-seta" aria-label="para">→</span>
+            <strong class="veredito-depois">{{ m.r100_com }}</strong>
+            <span class="veredito-pct dif-rotulo-{{ m.r100_classe }}">{{ m.r100_pct or m.r100_dif }}</span>
+            {% endif %}
+            {% if m.ndcg_dif %}
+            <small class="veredito-ndcg">NDCG@10: {{ m.ndcg_sem }} → {{ m.ndcg_com }} ({{ m.ndcg_pct or m.ndcg_dif }})</small>
+            {% endif %}
           </li>
           {% endfor %}
         </ul>
-      </a>
+        {% if card.segmento == 'item_novo' and veredito.cold_start %}
+        <button type="button" class="botao-cold" popovertarget="pop-cold-start">
+          <span aria-hidden="true">?</span> {% if card.classe == 'queda' %}Por que piora?{% else %}O que é cold-start?{% endif %}
+        </button>
+        {% endif %}
+      </article>
       {% endfor %}
     </div>
     {% endif %}
   </div>
+
+  {% set cs = veredito.cold_start %}
+  {% if cs %}
+  <div id="pop-cold-start" class="pop-cold" popover role="dialog" aria-labelledby="pop-cold-titulo">
+    <div class="pop-cold-topo">
+      <h2 id="pop-cold-titulo">Cold-start: jogos novos</h2>
+      <button type="button" popovertarget="pop-cold-start" popovertargetaction="hide" aria-label="Fechar">×</button>
+    </div>
+    <p><strong>Jogo novo</strong> é o que não tem nenhuma review no período de treino.
+      São <strong>{{ cs.n_novos_fmt }}</strong> das {{ cs.n_total_fmt }} consultas{% if cs.pct_fmt %} ({{ cs.pct_fmt }}){% endif %}.</p>
+    <ul>
+      <li>O texto desses jogos é <strong>igual</strong> nas duas versões: não há review para acrescentar.</li>
+      {% if cs.direcao == 'queda' %}
+      <li>Os concorrentes que têm reviews ganham mais palavras e passam a disputar as primeiras posições. É a explicação mais provável para a queda.</li>
+      {% endif %}
+      {% for m in cs.metodos %}{% if m.r100_dif %}
+      <li>{{ m.rotulo }}, Recall@100: {{ m.r100_sem }} → <strong>{{ m.r100_com }}</strong></li>
+      {% endif %}{% endfor %}
+      {% if cs.pop_r100 %}
+      <li>Popularidade, Recall@100: <strong>{{ cs.pop_r100 }}</strong>, pois depende do histórico que o jogo novo não tem.</li>
+      {% endif %}
+    </ul>
+  </div>
+  {% endif %}
   {% endif %}
 </section>
 

@@ -60,6 +60,10 @@ METRICAS_LISTA: tuple[tuple[str, int, str, str], ...] = (
 METODOS_COMPARADOS: tuple[str, ...] = ("bm25", "tfidf", "bge")
 METODO_REFERENCIA = "popularidade"
 
+# Nos gráficos a cor indica a versão do texto; o método é identificado no eixo
+COR_SEM_REVIEWS = "#aab7c4"
+COR_COM_REVIEWS = "#e47911"
+
 INFO_METODO: dict[str, dict[str, str]] = {
     "bm25": {"rotulo": "BM25", "tipo": "Léxico", "cor": "#d95926", "cor_clara": "#f5cbb8"},
     "tfidf": {"rotulo": "TF-IDF", "tipo": "Léxico", "cor": "#3987e5", "cor_clara": "#c2dcf8"},
@@ -675,7 +679,30 @@ def _montar_veredito(dados: dict[str, Any]) -> dict[str, Any] | None:
             }
         )
 
-    return {"manchete": manchete, "cartoes": cartoes}
+    return {
+        "manchete": manchete,
+        "cartoes": cartoes,
+        "cold_start": _montar_cold_start(dados, dir_novo, res_novo),
+    }
+
+
+def _montar_cold_start(
+    dados: dict[str, Any], direcao: str | None, metodos: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """Números do aviso sobre jogos novos (``None`` sem comparação nesse segmento)."""
+    if direcao is None:
+        return None
+    n_novos = dados["n_consultas"].get("item_novo")
+    n_total = dados["n_consultas"].get("todos")
+    pop = dados["ranking"]["item_novo"].get(METODO_REFERENCIA, {}).get(("recall", 100), {})
+    return {
+        "direcao": direcao,
+        "n_novos_fmt": fmt_int(n_novos),
+        "n_total_fmt": fmt_int(n_total),
+        "pct_fmt": fmt_pct(100.0 * n_novos / n_total, 1, com_sinal=False) if n_novos and n_total else "",
+        "metodos": metodos,
+        "pop_r100": fmt_num(pop.get("sem"), 4) if pop.get("sem") is not None else None,
+    }
 
 
 def _teto_eixo_limpo(valor_max: float) -> tuple[float, list[float]]:
@@ -706,8 +733,8 @@ def _montar_grafico_svg(
 ) -> dict[str, Any]:
     """Calcula coordenadas prontas para um gráfico de barras SVG (eixo em 0 + popularidade)."""
     largura = 560
-    altura = 264
-    ml, mr, mt, mb = 48, 86, 26, 48
+    altura = 276
+    ml, mr, mt, mb = 48, 86, 26, 60
     plot_w = largura - ml - mr
     plot_h = altura - mt - mb
     y_base = mt + plot_h
@@ -768,20 +795,21 @@ def _montar_grafico_svg(
         barras: list[dict[str, Any]] = []
         if sem_v is not None and com_v is not None:
             pares = [
-                ("Sem reviews", float(sem_v), info["cor_clara"], info["cor"], centro_x - gap / 2 - bar_w),
-                ("Com reviews", float(com_v), info["cor"], info["cor"], centro_x + gap / 2),
+                ("Sem reviews", float(sem_v), COR_SEM_REVIEWS, centro_x - gap / 2 - bar_w),
+                ("Com reviews", float(com_v), COR_COM_REVIEWS, centro_x + gap / 2),
             ]
         elif sem_v is not None:
-            pares = [("Sem reviews", float(sem_v), info["cor_clara"], info["cor"], centro_x - bar_w / 2)]
+            pares = [("Sem reviews", float(sem_v), COR_SEM_REVIEWS, centro_x - bar_w / 2)]
         else:
-            pares = [("Com reviews", float(com_v), info["cor"], info["cor"], centro_x - bar_w / 2)]
+            pares = [("Com reviews", float(com_v), COR_COM_REVIEWS, centro_x - bar_w / 2)]
 
-        for tipo_barra, val, preenchimento, borda, bx in pares:
+        for tipo_barra, val, preenchimento, bx in pares:
             by = map_y(val)
             bh = max(1.5, round(y_base - by, 2))
             barras.append(
                 {
                     "tipo": tipo_barra,
+                    "curto": "sem" if tipo_barra == "Sem reviews" else "com",
                     "valor_fmt": fmt_num(val, 3),
                     "valor_completo": fmt_num(val, 4),
                     "x": round(bx, 2),
@@ -791,7 +819,6 @@ def _montar_grafico_svg(
                     "label_x": round(bx + bar_w / 2, 2),
                     "label_y": round(max(mt + 10, by - 6), 2),
                     "fill": preenchimento,
-                    "stroke": borda,
                 }
             )
 

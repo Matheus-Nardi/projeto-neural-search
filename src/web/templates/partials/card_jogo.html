@@ -1,8 +1,15 @@
-{% set url_jogo = link_jogo(item.parent_asin, consulta, metodo_selecionado) %}
+{% set url_jogo = link_jogo(item.parent_asin, consulta, metodo_selecionado, catalogo_cards) %}
 {% set plataforma = item.titulo | plataforma %}
 <article class="card-jogo" style="--ordem: {{ [posicao - 1, 12] | min }}">
   <div class="card-img-caixa">
+    {% if item.movimento %}
+    <div class="card-topo-esq">
+      <span class="card-posicao {% if posicao <= 3 %}podio podio-{{ posicao }}{% endif %}" aria-label="Posição {{ posicao }}">{{ posicao }}</span>
+      <span class="card-mov mov-{{ item.movimento.tipo }}" title="{{ item.movimento.titulo }}">{{ item.movimento.texto }}<span class="sr-only"> ({{ item.movimento.titulo }})</span></span>
+    </div>
+    {% else %}
     <span class="card-posicao {% if posicao <= 3 %}podio podio-{{ posicao }}{% endif %}" aria-label="Posição {{ posicao }}">{{ posicao }}</span>
+    {% endif %}
     {% if item.categoria_suspeita %}
     <span class="selo-suspeito" title="{{ item.motivo_suspeito or 'Item sinalizado' }}">categoria suspeita</span>
     {% endif %}
@@ -41,9 +48,6 @@
       <div class="card-preco"><small>US$</small> {{ "{:,.2f}".format(item.preco) }}</div>
       {% else %}
       <div class="card-preco-ausente">Preço não informado</div>
-      {% endif %}
-      {% if relevancia is not none %}
-      <span class="relevancia" title="Score {{ '%.4f'|format(item.score) }} (barra relativa ao 1º resultado)"><i style="width: {{ '%.1f'|format(relevancia) }}%"></i></span>
       {% endif %}
     </div>
   </div>
