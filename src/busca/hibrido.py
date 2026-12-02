@@ -284,3 +284,26 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+# ---------------------------------------------------------------------------
+# Web (T07): neural (F2) + BM25 oficial com os parâmetros escolhidos na validação
+# ---------------------------------------------------------------------------
+
+# I03, rodadas H3 e HX-B1-FT-F2: c = 60 e peso 0,1 para o BM25 (na borda da grade). Com o modelo ajustado,
+# o BM25 quase não acrescenta (Recall@100 0,629 → 0,629; NDCG@10 0,289 → 0,294).
+C_WEB: float = 60.0
+PESOS_WEB: tuple[float, float] = (1.0, 0.1)
+
+
+def registrar(dir_artefatos: Path | None = None) -> None:
+    """Registra o híbrido se o BM25 e o neural estiverem disponíveis; senão, o site segue sem ele."""
+    from src.busca import bm25, neural
+    from src.contratos import REGISTRO
+
+    bm25.registrar(dir_artefatos)
+    neural.registrar(dir_artefatos)
+    if bm25.NOME_MOTOR not in REGISTRO or neural.NOME_MOTOR not in REGISTRO:
+        return
+    REGISTRO.registrar(BuscadorHibrido([REGISTRO.obter(neural.NOME_MOTOR), REGISTRO.obter(bm25.NOME_MOTOR)],
+                                       c=C_WEB, pesos=PESOS_WEB), substituir=True)
