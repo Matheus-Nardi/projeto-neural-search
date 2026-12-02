@@ -22,8 +22,12 @@ from src.busca._comum import resolver_dir_artefatos
 logger = logging.getLogger(__name__)
 
 SUBDIR_COM_REVIEWS = "com_reviews_uteis"
-# Só os motores que leem o texto do jogo têm versão com reviews
-METODOS_COM_REVIEWS = ("bm25", "tfidf")
+# Só os motores que leem o texto do jogo têm versão com reviews. Neural: vetores do catálogo com reviews
+# (``vetores/bge_ft2_reviews_*``, mesmo modelo da F2). Híbrido: neural com reviews + BM25 com reviews, com os
+# parâmetros escolhidos na validação (I03, rodada HX-B6-N5: c = 30, peso 0,25 para o BM25).
+METODOS_COM_REVIEWS = ("bm25", "tfidf", "neural", "hibrido")
+VETORES_COM_REVIEWS = "bge_ft2_reviews"
+C_HIBRIDO_REVIEWS, PESOS_HIBRIDO_REVIEWS = 30.0, (1.0, 0.25)
 # "1" constrói os dois índices com reviews já na subida (útil antes da apresentação)
 VAR_NA_SUBIDA = "PROJETO_REVIEWS_NA_SUBIDA"
 
@@ -83,10 +87,35 @@ class IndicesComReviews:
             self._threads[metodo] = thread
         thread.start()
 
+    def _neural(self) -> Any:
+        """Neural sobre o catálogo com reviews, reaproveitando o modelo já carregado pelo neural da loja."""
+        from src.busca.neural import NOME_MOTOR, BuscadorNeural
+        from src.contratos import REGISTRO
+
+        base = REGISTRO.obter(NOME_MOTOR) if NOME_MOTOR in REGISTRO else None
+        codificar = None
+        if base is not None:
+            def codificar(texto: str) -> Any:
+                return base._carregar_codificador()(texto)
+        return BuscadorNeural(self.pasta.parent, VETORES_COM_REVIEWS, codificador=codificar)
+
+    def _novo_motor(self, metodo: str) -> Any:
+        if metodo == "neural":
+            return self._neural()
+        if metodo == "hibrido":
+            from src.busca.hibrido import BuscadorHibrido
+
+            neural = self._motores.get("neural") or self._neural()
+            bm25 = self._motores.get("bm25") or _classe_motor("bm25")(self.pasta)
+            self._motores.setdefault("neural", neural)
+            self._motores.setdefault("bm25", bm25)
+            return BuscadorHibrido([neural, bm25], c=C_HIBRIDO_REVIEWS, pesos=PESOS_HIBRIDO_REVIEWS)
+        return _classe_motor(metodo)(self.pasta)
+
     def _construir(self, metodo: str) -> None:
         t0 = time.perf_counter()
         try:
-            motor = _classe_motor(metodo)(self.pasta)
+            motor = self._novo_motor(metodo)
         except Exception as exc:  # a busca mostra o erro; a loja segue
             logger.exception("Falha ao construir o índice com reviews (%s).", metodo)
             self._erros[metodo] = str(exc)
