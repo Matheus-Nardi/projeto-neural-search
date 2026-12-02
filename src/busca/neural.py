@@ -151,6 +151,12 @@ def registrar(dir_artefatos: Path | None = None) -> None:
     if not (pasta / "vetores" / f"{vetores}_catalogo.npy").exists():
         logger.info("Motor neural não registrado: faltam vetores/%s_catalogo.npy em %s.", vetores, pasta)
         return
+    import importlib.util
+
+    if importlib.util.find_spec("torch") is None or importlib.util.find_spec("sentence_transformers") is None:
+        logger.warning("Motor neural SEM PyTorch/sentence-transformers neste ambiente (%s): texto livre não retorna "
+                       "nada, só as consultas da validação. Suba o site com a .venv que tem o PyTorch.",
+                       __import__("sys").executable)
     chave = (pasta, vetores)
     if chave not in _CACHE:
         _CACHE[chave] = BuscadorNeural(pasta, vetores)
