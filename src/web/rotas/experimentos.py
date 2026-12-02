@@ -1,0 +1,232 @@
+"""Rota ``/experimentos``: o que o ajuste fino, as variações, os híbridos e o reranker acrescentam (validação).
+
+Lê só arquivos já gerados, sem recalcular nada:
+- ``variacoes/rodadas.csv`` (I03: todas as rodadas, com segmentos e IC pareado contra a F2);
+- ``variacoes/pesos_ep{e}.npy``, ``variacoes/matrizes/{vocab.json,uni_meta.npz}`` (BM25 ajustado);
+- ``treino/reranker/fatorial/fatorial_{meta,reviews,ft_meta}.csv`` (reranker em todas as 1ª etapas, amostra de 2.000).
+Cada seção some sozinha se o arquivo dela ainda não existir.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import math
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from fastapi import APIRouter, Request
+from fastapi.responses import HTMLResponse
+
+from src import config
+from src.web.dependencias import contexto_base, obter_estado, templates
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+TRAJETORIA: tuple[tuple[str, str, str], ...] = (
+    ("N0", "BGE-M3 base", "sem ajuste"),
+    ("FT-A", "Rodada A", "1º ajuste: 144 mil pares review → jogo, 1 época"),
+    ("FT-T1", "T1", "escala da perda 20 → 50"),
+    ("FT-T2", "T2", "+ 3 negativos difíceis por par"),
+    ("FT-T4", "T4", "taxa de aprendizado 1e-5 → 2e-5"),
+    ("FT-T6", "T6", "2 épocas"),
+    ("FT-F", "F", "até 50 reviews por jogo (302 mil pares)"),
+    ("FT-F2", "F2", "negativos minerados pela F, +1 época"),
+)
+SEM_GANHO: tuple[tuple[str, str], ...] = (("FT-T3", "só pares sem ruído"), ("FT-T5", "lote 256 → 1.024"))
+
+# (id, rótulo, tipo): tipo "principal", "reviews" (adendo), "popularidade" (adendo) ou "" (variação)
+GRUPOS: tuple[tuple[str, tuple[tuple[str, str, str], ...]], ...] = (
+    ("Baselines", (("P0", "Popularidade (total no treino)", "principal"), ("T0", "TF-IDF", "principal"),
+                   ("B1", "BM25", "principal"))),
+    ("BM25: variações", (("B6", "BM25 + 10 reviews", "reviews"), ("B4", "BM25 ajustado (peso por palavra)", ""),
+                         ("B17", "BM25 ajustado + 10 reviews", "reviews"),
+                         ("B11", "BM25 + todas as reviews (reforçado)", "reviews"),
+                         ("B16", "BM25 reforçado + ajustado + popularidade", "popularidade"))),
+    ("BGE-M3", (("N0", "BGE-M3 base", "principal"), ("N1", "BGE-M3 base + 10 reviews", "reviews"),
+                ("FT-F2", "BGE-M3 ajustado (F2)", "principal"), ("N5", "F2 + 10 reviews", "reviews"),
+                ("N10", "F2_rev (treinada com reviews no jogo)", ""), ("N9", "F2_rev + 10 reviews", "reviews"),
+                ("N8", "F2, média dos vetores sem e com reviews", ""), ("N6", "F2 + popularidade", "popularidade"))),
+    ("Híbridos (RRF)", (("H3", "F2 + BM25", ""), ("H7", "F2 + F2 com reviews + BM25 com todas", "reviews"),
+                        ("H8", "F2 + BM25 com todas, ambos com popularidade", "popularidade"))),
+)
+LEXICOS: tuple[tuple[str, str], ...] = (("B1", "BM25"), ("B6", "BM25 + reviews"), ("B4", "BM25 ajustado"),
+                                        ("B17", "ajustado + reviews"))
+NEURAIS: tuple[tuple[str, str], ...] = (("N0", "Base"), ("N1", "Base + reviews"), ("FT-F2", "F2"),
+                                        ("N5", "F2 + reviews"), ("N10", "F2_rev"), ("N9", "F2_rev + reviews"))
+RERANKER_IDS: tuple[str, ...] = ("N0", "N1", "B1", "B6", "B4", "B17", "FT-F2", "N5", "N10", "N9", "H3", "H7", "H8")
+
+
+def fmt(v: Any, casas: int = 3, sinal: bool = False) -> str:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return "—"
+    if math.isnan(x):
+        return "—"
+    s = f"{x:+.{casas}f}" if sinal else f"{x:.{casas}f}"
+    return s.replace(".", ",").replace("-", "−")
+
+
+def _mtime(p: Path) -> float:
+    return p.stat().st_mtime if p.exists() else 0.0
+
+
+@lru_cache(maxsize=4)
+def _rodadas(caminho: str, _m: float) -> pd.DataFrame | None:
+    p = Path(caminho)
+    return pd.read_csv(p).set_index("id") if p.exists() else None
+
+
+def linha(d: pd.DataFrame, rid: str, rotulo: str, tipo: str) -> dict[str, Any] | None:
+    if rid not in d.index:
+        return None
+    r = d.loc[rid]
+    eh_f2 = rid == "FT-F2"
+    return {
+        "id": rid, "rotulo": rotulo, "tipo": tipo,
+        "r100": fmt(r["recall@100"]), "ndcg": fmt(r["ndcg@10"]),
+        "novo": fmt(r["recall@100_novo"]), "conhecido": fmt(r["recall@100_conhecido"]),
+        "proj": fmt(r["recall@100_proj_teste"]),
+        "dif_r100": "referência" if eh_f2 else fmt(r.get("dif_F2_recall@100"), sinal=True),
+        "ic_r100": "" if eh_f2 else f"[{fmt(r.get('dif_F2_recall@100_inf'), sinal=True)}; {fmt(r.get('dif_F2_recall@100_sup'), sinal=True)}]",
+        "dif_ndcg": "referência" if eh_f2 else fmt(r.get("dif_F2_ndcg@10"), sinal=True),
+        "classe": "pos" if (not eh_f2 and r.get("dif_F2_recall@100_inf", 0) > 0) else
+                  "neg" if (not eh_f2 and r.get("dif_F2_recall@100_sup", 0) < 0) else "neutro",
+    }
+
+
+def grafico_trajetoria(d: pd.DataFrame) -> dict[str, Any] | None:
+    linhas = [(rid, nome, muda) for rid, nome, muda in TRAJETORIA if rid in d.index]
+    if len(linhas) < 2:
+        return None
+    x0, larg, alt_linha, topo = 250, 430, 46, 20
+    escala = lambda v: larg * v / 0.7  # noqa: E731 - eixo de 0 a 0,7
+    barras = []
+    for i, (rid, nome, muda) in enumerate(linhas):
+        r100, ndcg = float(d.loc[rid, "recall@100"]), float(d.loc[rid, "ndcg@10"])
+        y = topo + i * alt_linha
+        barras.append({"nome": nome, "muda": muda, "y": y, "w": escala(r100), "wn": escala(ndcg),
+                       "r100": fmt(r100), "ndcg": fmt(ndcg), "final": rid == "FT-F2", "base": rid == "N0"})
+    bm25 = float(d.loc["B1", "recall@100"]) if "B1" in d.index else None
+    altura = topo + len(linhas) * alt_linha + 26
+    return {"barras": barras, "x0": x0, "largura": x0 + larg + 90, "altura": altura,
+            "bm25_x": x0 + escala(bm25) if bm25 else None, "bm25": fmt(bm25) if bm25 else "",
+            "ticks": [{"x": x0 + escala(t), "rotulo": fmt(t, 1)} for t in (0, .1, .2, .3, .4, .5, .6, .7)],
+            "y_eixo": altura - 18,
+            "sem_ganho": [f"{rid.replace('FT-', '')} ({muda}): {fmt(d.loc[rid, 'recall@100'])}"
+                          for rid, muda in SEM_GANHO if rid in d.index]}
+
+
+def grade_hibridos(d: pd.DataFrame) -> dict[str, Any] | None:
+    ids = [f"HX-{lx}-{nx}" for nx, _ in NEURAIS for lx, _ in LEXICOS]
+    if not any(i in d.index for i in ids):
+        return None
+    vals = [float(d.loc[i, "recall@100"]) for i in ids if i in d.index]
+    lo, hi = min(vals), max(vals)
+    def celula(rid: str) -> dict[str, Any]:
+        if rid not in d.index:
+            return {"vazio": True}
+        v = float(d.loc[rid, "recall@100"])
+        return {"r100": fmt(v), "ndcg": fmt(d.loc[rid, "ndcg@10"]), "novo": fmt(d.loc[rid, "recall@100_novo"]),
+                "pct": round(12 + 70 * (v - lo) / max(hi - lo, 1e-9)), "escolhido": ""}
+    linhas = []
+    for nx, nn in NEURAIS:
+        so = celula(nx) if nx in d.index else {"vazio": True}
+        linhas.append({"rotulo": nn, "celulas": [celula(f"HX-{lx}-{nx}") for lx, _ in LEXICOS], "sozinho": so})
+    return {"colunas": [ln for _, ln in LEXICOS], "linhas": linhas}
+
+
+@lru_cache(maxsize=2)
+def _pesos_bm25(pasta: str, _m: float) -> dict[str, Any] | None:
+    var = Path(pasta)
+    try:
+        epoca = json.loads((var / "topos" / "B4.json").read_text())["escolhido"]["epoca"]
+        razao = np.load(var / f"pesos_ep{epoca}.npy")
+        vocab = json.loads((var / "matrizes" / "vocab.json").read_text())
+        import scipy.sparse as sp
+
+        df = np.asarray((sp.load_npz(var / "matrizes" / "uni_meta.npz") > 0).sum(0)).ravel()
+    except Exception as exc:  # noqa: BLE001 - seção opcional
+        logger.info("Pesos do BM25 ajustado indisponíveis: %s", exc)
+        return None
+    palavras = np.empty(len(vocab), dtype=object)
+    for p, i in vocab.items():
+        palavras[i] = p
+    ok = np.where((df >= 100) & (razao != 1.0))[0]          # palavras em 100+ jogos, que o treino mexeu
+    ordem = ok[np.argsort(razao[ok])]
+    item = lambda i: {"palavra": palavras[i], "fator": f"×{fmt(razao[i], 2)}", "jogos": int(df[i])}  # noqa: E731
+    return {"sobem": [item(i) for i in ordem[::-1][:14]], "caem": [item(i) for i in ordem[:14]], "epoca": epoca}
+
+
+@lru_cache(maxsize=8)
+def _fatorial(caminho: str, _m: float) -> pd.DataFrame | None:
+    p = Path(caminho)
+    return pd.read_csv(p) if p.exists() else None
+
+
+def tabela_reranker(art: Path, d: pd.DataFrame | None) -> dict[str, Any] | None:
+    pasta = art / "treino" / "reranker" / "fatorial"
+    fs = {v: _fatorial(str(pasta / f"fatorial_{v}.csv"), _mtime(pasta / f"fatorial_{v}.csv"))
+          for v in ("meta", "reviews", "ft_meta")}
+    if fs["meta"] is None:
+        return None
+    rot = {rid: r for _, itens in GRUPOS for rid, r, _ in itens} | {
+        f"HX-{lx}-{nx}": f"{nn} + {ln}" for nx, nn in NEURAIS for lx, ln in LEXICOS}
+    def valor(v: str, rid: str, rr: str) -> tuple[str, str]:
+        f = fs[v]
+        if f is None:
+            return "em treino" if v == "ft_meta" else "—", ""
+        g = f[(f["id"] == rid) & (f["reranker"] == rr)]
+        if g.empty:
+            return "—", ""
+        r = g.iloc[0]
+        if rr == "sem":
+            return fmt(r["ndcg@10"]), ""
+        classe = "pos" if r["dif_sem_rr_ndcg@10_inf"] > 0 else "neg" if r["dif_sem_rr_ndcg@10_sup"] < 0 else "neutro"
+        return fmt(r["ndcg@10"]), classe
+    linhas = []
+    for rid in RERANKER_IDS:
+        sem, _ = valor("meta", rid, "sem")
+        if sem == "—":
+            continue
+        cel = {v: valor(v, rid, "rr") for v in ("meta", "reviews", "ft_meta")}
+        linhas.append({"rotulo": rot.get(rid, rid), "sem": sem, "cel": cel,
+                       "r100": fmt(fs["meta"][(fs["meta"]["id"] == rid) & (fs["meta"]["reranker"] == "sem")]["recall@100"].iloc[0])})
+    return {"linhas": linhas, "ft_pronto": fs["ft_meta"] is not None}
+
+
+def carregar(art: Path) -> dict[str, Any]:
+    arq = art / "variacoes" / "rodadas.csv"
+    d = _rodadas(str(arq), _mtime(arq))
+    if d is None:
+        return {"disponivel": False}
+    grupos = []
+    for titulo, itens in GRUPOS:
+        ls = [x for rid, r, t in itens if (x := linha(d, rid, r, t)) is not None]
+        if ls:
+            grupos.append({"titulo": titulo, "linhas": ls})
+    pesos = _pesos_bm25(str(art / "variacoes"), _mtime(art / "variacoes" / "pesos_ep1.npy"))
+    ganho = None
+    if all(i in d.index for i in ("B1", "B4", "N0", "FT-F2")):
+        ganho = {"bm25": fmt(d.loc["B4", "recall@100"] - d.loc["B1", "recall@100"], sinal=True),
+                 "neural": fmt(d.loc["FT-F2", "recall@100"] - d.loc["N0", "recall@100"], sinal=True)}
+    return {"disponivel": True, "n_rodadas": len(d), "grupos": grupos, "trajetoria": grafico_trajetoria(d),
+            "grade": grade_hibridos(d), "pesos": pesos, "ganho_ajuste": ganho, "reranker": tabela_reranker(art, d)}
+
+
+@router.get("/experimentos", response_class=HTMLResponse)
+def pagina_experimentos(request: Request) -> HTMLResponse:
+    art = obter_estado(request).dir_artefatos or config.obter_artefatos()
+    try:
+        dados = carregar(Path(art))
+    except Exception:  # noqa: BLE001 - a página nunca derruba o site
+        logger.exception("Falha ao montar /experimentos.")
+        dados = {"disponivel": False}
+    ctx = contexto_base(request, titulo_pagina="Experimentos")
+    ctx["dados"] = dados
+    return templates.TemplateResponse(request, "experimentos.html", ctx)
