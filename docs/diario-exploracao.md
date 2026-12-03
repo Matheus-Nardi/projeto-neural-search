@@ -411,3 +411,5 @@ Detalhes em `notas/I03.md` e `notas/I03-rodadas.md`; código em `src/avaliacao/v
 - Vi que, no teste (12.085 consultas, rodado uma vez), a F2 tem 0,620 / 0,287 contra 0,396 / 0,140 do BM25, e o BGE-M3 sem ajuste 0,329 / 0,134; nos jogos novos, a F2 chega a 0,633.
   → Pergunta 1: a busca neural vence só depois do ajuste ao domínio. A validação previu bem o teste (0,629 → 0,620). *(seções 5, 7, 8)*
 
+- Vi que as reviews ajudam o BM25 (Recall@100 no teste 0,396 → 0,440) e o TF-IDF (validação, 0,36 → 0,43), mas não o neural ajustado (0,620 → 0,615).
+  → Decidimos (03/12) que na demo cada método abre no seu melhor texto: BM25 e TF-IDF com reviews, neural e híbrido sem; a opção na tela permite comparar. Um exemplo isolado em que o neural melhora com reviews não muda a média. *(seção 5 e Apêndice C)*

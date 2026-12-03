@@ -27,8 +27,11 @@ SUBDIR_COM_REVIEWS = "com_reviews_uteis"
 # parâmetros escolhidos na validação (I03, rodada HX-B6-N5: c = 30, peso 0,25 para o BM25).
 METODOS_COM_REVIEWS = ("bm25", "tfidf", "neural", "hibrido")
 VETORES_COM_REVIEWS = "bge_ft2_reviews"
+# Métodos que abrem com reviews quando ninguém escolhe: os que melhoram com elas (Recall@100 no teste, BM25
+# 0,396 -> 0,440; TF-IDF só na validação). O neural abre sem (0,620 contra 0,615 com).
+METODOS_PADRAO_COM = ("bm25", "tfidf")
 C_HIBRIDO_REVIEWS, PESOS_HIBRIDO_REVIEWS = 30.0, (1.0, 0.25)
-# "1" constrói os dois índices com reviews já na subida (útil antes da apresentação)
+# Na subida são construídos os índices que abrem por padrão; "1" constrói todos e "0" nenhum
 VAR_NA_SUBIDA = "PROJETO_REVIEWS_NA_SUBIDA"
 
 
@@ -165,14 +168,23 @@ class RegistroComReviews:
         return self.indices.obter(metodo)
 
 
+def abre_com_reviews(escolha: str, metodo: str) -> bool:
+    """Texto aplicado: a escolha explícita ou, sem ela, o padrão do método."""
+    return escolha == "com" or (not escolha and metodo in METODOS_PADRAO_COM)
+
+
 def carregar_indices_com_reviews(dir_artefatos: Path | None = None) -> IndicesComReviews:
-    """Cria o gerenciador; com ``PROJETO_REVIEWS_NA_SUBIDA=1`` já começa a construir."""
+    """Cria o gerenciador, sem construir nada (ver ``construir_na_subida``)."""
     pasta = resolver_dir_artefatos(dir_artefatos) / SUBDIR_COM_REVIEWS
-    indices = IndicesComReviews(pasta if pasta.is_dir() else None)
-    if os.environ.get(VAR_NA_SUBIDA, "").strip() == "1":
-        for metodo in METODOS_COM_REVIEWS:
+    return IndicesComReviews(pasta if pasta.is_dir() else None)
+
+
+def construir_na_subida(indices: IndicesComReviews) -> None:
+    """Começa a construir, em segundo plano, os índices que a demo abre por padrão."""
+    na_subida = os.environ.get(VAR_NA_SUBIDA, "").strip()
+    if na_subida != "0":
+        for metodo in METODOS_COM_REVIEWS if na_subida == "1" else METODOS_PADRAO_COM:
             indices.iniciar(metodo)
-    return indices
 
 
 def movimento(posicao: int, antes: int | None, tamanho_lista: int) -> dict[str, Any]:

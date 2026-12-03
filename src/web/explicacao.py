@@ -41,7 +41,7 @@ def parametros_query(consulta: str, metodo: str = "", catalogo: str = "") -> str
     params = {"q": consulta[:corte].strip()}
     if metodo:
         params["metodo"] = metodo
-    if catalogo == CATALOGO_COM:
+    if catalogo in (CATALOGO_COM, "sem"):
         params["catalogo"] = catalogo
     return urlencode(params)
 

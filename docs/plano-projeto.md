@@ -134,6 +134,8 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 - **Em teste (03/12):** explicação visual do neural na página do jogo (mapa de vizinhos, palavras e trechos), no branch `feat/explicacao-neural`. Falta o Italo conferir com o modelo real (resultado e tempo) antes de integrar.
 - **Feito (03/12):** os quatro aspectos da arquitetura pedidos pela professora (entrada, prioridade, sinais e custo por item) entraram na 3.1 do Google Docs como Quadro 3 (os seguintes subiram um número, até o 9). Figuras 3 e 4 regeradas com os nomes neural original e ajustado; **falta trocá-las à mão** no Google Docs (`figuras/relatorio/arquitetura_busca.png` e `fluxo_experimento.png`).
 - **Falta (03/12):** atualizar o sumário, leitura final no Google Docs e ensaio.
+- **Decidido e feito (03/12, Matheus):** na demo cada método abre no texto em que se saiu melhor: **BM25 e TF-IDF com reviews** (teste: BM25 Recall@100 0,396 → 0,440; TF-IDF medido só na validação), **neural e híbrido sem** (0,620 contra 0,615). A opção "Texto do jogo" continua valendo para as buscas seguintes; trocar de método volta ao padrão dele. Os índices lexicais com reviews são montados na subida (cerca de 1,4 GB a mais); `PROJETO_REVIEWS_NA_SUBIDA=1` monta todos e `0`, nenhum.
+- **Decidido e feito (03/12, Matheus):** a busca da demo abre no **neural** (neural ajustado, o recomendado); sem os vetores na máquina, abre no BM25. O card de abertura passou a convidar a buscar também em português.
 
 ## Pendências
 

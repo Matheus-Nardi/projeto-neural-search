@@ -17,7 +17,7 @@ from src.web.explicacao import (
 )
 from src.web.explicacao_neural import explicar as explicar_neural
 from src.web.motores import rotulo_motor
-from src.web.reviews import RegistroComReviews
+from src.web.reviews import RegistroComReviews, abre_com_reviews
 
 router = APIRouter()
 
@@ -38,9 +38,11 @@ def detalhes_jogo(
     aba_ativa = "comparar" if aba.strip().lower() == "comparar" else "detalhes"
     item = estado.catalogo.obter_item(parent_asin)
     segmentos_disponiveis = bool(estado.segmentos and estado.segmentos.disponivel)
-    # T17: com ``catalogo=com`` a explicação usa o mesmo índice com reviews da busca
+    # T17: a explicação usa o mesmo texto da busca (escolha explícita ou padrão do método de origem)
     indices = estado.com_reviews
-    catalogo = CATALOGO_COM if (catalogo == CATALOGO_COM and indices and indices.disponivel) else ""
+    opcao_reviews = bool(indices and indices.disponivel)
+    escolha = catalogo if (catalogo in (CATALOGO_COM, "sem") and opcao_reviews) else ""
+    catalogo = CATALOGO_COM if (opcao_reviews and abre_com_reviews(escolha, origem)) else ""
 
     ctx = contexto_base(
         request,
@@ -58,14 +60,15 @@ def detalhes_jogo(
             "rotulo_origem": rotulo_motor(origem) if origem else "",
             "origem_nao_lexica": bool(consulta and origem and origem not in METODOS_LEXICOS),
             "link_voltar": (
-                f"/buscar?{parametros_query(consulta, origem, catalogo)}" if consulta else "/"
+                f"/buscar?{parametros_query(consulta, origem, escolha)}" if consulta else "/"
             ),
             "aba_ativa": aba_ativa,
             "segmentos_disponiveis": segmentos_disponiveis,
             "mostrar_abas": segmentos_disponiveis or aba_ativa == "comparar",
-            "link_aba_detalhes": link_aba_jogo(parent_asin, "detalhes", consulta, origem, catalogo),
-            "link_aba_comparar": link_aba_jogo(parent_asin, "comparar", consulta, origem, catalogo),
+            "link_aba_detalhes": link_aba_jogo(parent_asin, "detalhes", consulta, origem, escolha),
+            "link_aba_comparar": link_aba_jogo(parent_asin, "comparar", consulta, origem, escolha),
             "catalogo": catalogo,
+            "escolha_catalogo": escolha,
             "comparacao_texto": None,
             "blocos": [],
         }
