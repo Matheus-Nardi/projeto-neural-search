@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse
 
@@ -13,6 +15,7 @@ from src.web.explicacao import (
     montar_bloco,
     parametros_query,
 )
+from src.web.explicacao_neural import explicar as explicar_neural
 from src.web.motores import rotulo_motor
 from src.web.reviews import RegistroComReviews
 
@@ -94,5 +97,38 @@ def detalhes_jogo(
                 if indices.estado(bloco["metodo"]) in ("parado", "carregando"):
                     bloco["erro"] = "Índice com reviews ainda em construção; recarregue em alguns segundos."
         ctx["tem_neural"] = "neural" in estado.motores.registro
+        ctx["neural_principal"] = ctx["tem_neural"] and origem in ("neural", "hibrido")
+        ctx["link_neural"] = (
+            f"/jogo/{quote(item['parent_asin'], safe='')}/neural?{parametros_query(consulta, '', catalogo)}"
+        )
     return templates.TemplateResponse(request, "jogo.html", ctx)
 
+
+
+@router.get("/jogo/{parent_asin}/neural", response_class=HTMLResponse)
+def explicacao_neural(
+    request: Request,
+    parent_asin: str,
+    q: str = Query(min_length=1, max_length=2000),
+    catalogo: str = Query(default="", max_length=10),
+) -> HTMLResponse:
+    """Bloco da explicação neural, pedido pela página do jogo (roda o modelo dezenas de vezes)."""
+    estado = obter_estado(request)
+    indices = estado.com_reviews
+    item = estado.catalogo.obter_item(parent_asin)
+    com = catalogo == CATALOGO_COM and indices and indices.disponivel
+    registro = RegistroComReviews(indices) if com else estado.motores.registro
+    if item is None:
+        dados = {"erro": "Jogo não encontrado."}
+    elif "neural" not in registro:
+        dados = {"erro": "Índice neural com reviews ainda em construção; recarregue em alguns segundos."
+                 if com else "O motor neural não está disponível nesta máquina."}
+    else:
+        texto = (indices.texto(parent_asin, estado.segmentos) if com else None) or item["texto"]
+        lexico = registro.obter("bm25") if "bm25" in registro else None
+        dados = explicar_neural(registro.obter("neural"), q.strip(), parent_asin, texto, estado.catalogo, lexico)
+    return templates.TemplateResponse(
+        request,
+        "partials/explicacao_neural.html",
+        {"n": dados, "consulta": q.strip(), "catalogo": CATALOGO_COM if com else ""},
+    )
