@@ -8,7 +8,7 @@
 \node[caixa, text width=3.3cm, minimum height=1.35cm] (cat) at (-4.2,-3.7) {\textbf{Catálogo}\\{\scriptsize sem e com avaliações do treino}};
 \node[caixa, text width=3.3cm, minimum height=1.35cm] (pop) at (0,-3.7) {\textbf{Popularidade}\\{\scriptsize avaliações no treino}};
 \node[entrada, text width=3.3cm, minimum height=1.35cm] (con) at (4.2,-3.7) {\textbf{Consultas}\\{\scriptsize validação e teste}};
-\node[meio, text width=11.4cm] (bus) at (0,-5.5) {\textbf{2. Busca}\\{\scriptsize popularidade · TF-IDF · BM25 · BGE-M3 · híbrido: 100 jogos por consulta}};
+\node[meio, text width=11.4cm] (bus) at (0,-5.5) {\textbf{2. Busca}\\{\scriptsize popularidade · TF-IDF · BM25 · neural original e ajustado · híbrido: 100 jogos por consulta}};
 \node[saida, text width=5.1cm, minimum height=1.5cm] (ava) at (-3.15,-7.5) {\textbf{3. Avaliação}\\{\scriptsize compara com o gabarito: recuperação, ordenação e qualidade da lista}};
 \node[saida, text width=5.1cm, minimum height=1.5cm] (demo) at (3.15,-7.5) {\textbf{4. Demonstração}\\{\scriptsize Amazontins: busca ao vivo e explicação dos resultados}};
 \draw[seta] (av) -- (av |- prep.north); \draw[seta] (md) -- (md |- prep.north);

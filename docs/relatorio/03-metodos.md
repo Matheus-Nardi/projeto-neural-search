@@ -13,6 +13,21 @@ A busca é analisada em duas etapas: a geração de candidatos reduz os 46.533 j
 
 Fonte: elaborado pelos autores.
 
+O Quadro 3 descreve as duas etapas por quatro aspectos: o que cada uma recebe, o que prioriza, que sinais usa e quanto custa avaliar cada item. A primeira precisa ser barata, porque procura no catálogo inteiro; a segunda pode custar mais, porque recebe poucos candidatos.
+
+**Quadro 3** — Etapas da busca segundo os quatro aspectos da arquitetura: entrada, prioridade, sinais e custo por item
+
+| Aspecto | Geração de candidatos | Ranqueamento |
+|---|---|---|
+| Entrada | consulta e catálogo inteiro (46.533 jogos) | consulta e 100 candidatos |
+| Prioridade | velocidade e cobertura: não perder o jogo correto | ordem final: jogo correto no alto da lista |
+| Sinais | similaridade entre *embeddings* ou palavras em comum | a mesma pontuação; nos híbridos, a posição em cada lista; no *reranker*, a leitura conjunta da consulta e do jogo |
+| Custo por item | baixo: os vetores dos jogos já estão prontos, e o índice HNSW procura em 0,7 ms por consulta (ver seção 4) | quase nulo ao reaproveitar a pontuação; alto com o *reranker*, que processa cada par de consulta e jogo |
+
+Fonte: elaborado pelos autores.
+
+O conjunto de dados não registra cliques nem sessões de navegação; por isso, sinais como probabilidade de clique e de conversão não entram no ranqueamento.
+
 Todos os métodos usam o mesmo catálogo e as mesmas consultas, de modo que as diferenças nos resultados vêm do método e do texto pesquisado. A Figura 4 resume como o experimento foi implementado, da preparação dos dados à avaliação e à demonstração.
 
 **Figura 4** — Fluxo do experimento, dos arquivos originais do conjunto de dados às métricas e à demonstração
@@ -23,9 +38,9 @@ Fonte: elaborado pelos autores.
 
 ## 3.2 Baselines
 
-O Quadro 3 apresenta os métodos comparados.
+O Quadro 4 apresenta os métodos comparados.
 
-**Quadro 3** — Métodos comparados, com a representação de cada jogo e a forma de pontuação
+**Quadro 4** — Métodos comparados, com a representação de cada jogo e a forma de pontuação
 
 | Método | Representação do jogo | Pontuação |
 |---|---|---|
@@ -44,9 +59,9 @@ O **TF-IDF** representa cada texto por um vetor em que termos raros no catálogo
 
 ## 3.3 Texto do jogo: sem e com avaliações
 
-Cada método que lê a consulta é testado com duas versões do texto do jogo, mostradas no Quadro 4. A comparação responde se o que outras pessoas escreveram sobre um jogo ajuda a encontrá-lo.
+Cada método que lê a consulta é testado com duas versões do texto do jogo, mostradas no Quadro 5. A comparação responde se o que outras pessoas escreveram sobre um jogo ajuda a encontrá-lo.
 
-**Quadro 4** — Versões do texto pesquisado de cada jogo, usadas em todos os métodos que leem a consulta
+**Quadro 5** — Versões do texto pesquisado de cada jogo, usadas em todos os métodos que leem a consulta
 
 | Versão | Conteúdo | Jogos com texto ampliado |
 |---|---|---|
@@ -67,9 +82,9 @@ Um modelo de *embedding* converte textos em vetores, de modo que textos de signi
 
 O **neural original** é o BGE-M3 como foi publicado, sem treino adicional. Ele reconhece textos de sentido parecido, mas não foi preparado para ligar a opinião de um jogador à descrição de uma loja.
 
-O **neural ajustado** é o mesmo modelo depois de um ajuste fino. Ele recebeu cerca de 302 mil pares formados por uma avaliação do treino e o jogo avaliado, com nota 4 ou 5. A cada par, o treino aproxima o vetor da avaliação do vetor do jogo certo e o afasta dos vetores de outros jogos, entre eles alguns parecidos, mas errados (aprendizado contrastivo). Nenhuma avaliação da validação ou do teste foi usada no treino, e o texto dos jogos não muda. As versões do ajuste foram comparadas na validação, e a melhor foi levada ao teste. O Quadro 5 reúne a configuração.
+O **neural ajustado** é o mesmo modelo depois de um ajuste fino. Ele recebeu cerca de 302 mil pares formados por uma avaliação do treino e o jogo avaliado, com nota 4 ou 5. A cada par, o treino aproxima o vetor da avaliação do vetor do jogo certo e o afasta dos vetores de outros jogos, entre eles alguns parecidos, mas errados (aprendizado contrastivo). Nenhuma avaliação da validação ou do teste foi usada no treino, e o texto dos jogos não muda. As versões do ajuste foram comparadas na validação, e a melhor foi levada ao teste. O Quadro 6 reúne a configuração.
 
-**Quadro 5** — Configuração do modelo neural usado na comparação
+**Quadro 6** — Configuração do modelo neural usado na comparação
 
 | Item | Valor |
 |---|---|
@@ -83,9 +98,9 @@ O **neural ajustado** é o mesmo modelo depois de um ajuste fino. Ele recebeu ce
 
 Fonte: elaborado pelos autores.
 
-A **busca híbrida** junta as listas de mais de um método por *Reciprocal Rank Fusion* (CORMACK; CLARKE; BÜTTCHER, 2009): cada jogo soma *peso* / (*c* + posição) em cada lista, e os mais bem colocados no conjunto ficam no topo. O peso e o *c* foram escolhidos na validação. O Quadro 6 separa as combinações usadas.
+A **busca híbrida** junta as listas de mais de um método por *Reciprocal Rank Fusion* (CORMACK; CLARKE; BÜTTCHER, 2009): cada jogo soma *peso* / (*c* + posição) em cada lista, e os mais bem colocados no conjunto ficam no topo. O peso e o *c* foram escolhidos na validação. O Quadro 7 separa as combinações usadas.
 
-**Quadro 6** — Combinações usadas na busca híbrida e onde cada uma aparece
+**Quadro 7** — Combinações usadas na busca híbrida e onde cada uma aparece
 
 | Híbrido | Listas combinadas | Uso |
 |---|---|---|

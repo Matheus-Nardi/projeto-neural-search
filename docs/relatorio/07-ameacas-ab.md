@@ -26,9 +26,9 @@ O intervalo de confiança mostra até onde a diferença poderia variar se as con
 
 ## 7.2 Os resultados podem estar inflados?
 
-O Quadro 7 resume os riscos, o que foi feito e o que ainda limita as conclusões.
+O Quadro 8 resume os riscos, o que foi feito e o que ainda limita as conclusões.
 
-**Quadro 7** — Riscos à confiabilidade dos resultados, tratamento adotado e limitação que permanece
+**Quadro 8** — Riscos à confiabilidade dos resultados, tratamento adotado e limitação que permanece
 
 | Risco | O que foi feito | O que permanece |
 |---|---|---|

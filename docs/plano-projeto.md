@@ -129,6 +129,10 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 - **Feito (03/12):** seção 3 atualizada no Google Docs (ajuste fino, híbridos e *reranker*); Quadros 6 e 7 antigos viraram 7 e 8. Seção 6 aplicada (Figura 9, `figuras/relatorio/palavras_em_comum.png`, a inserir).
 - **Feito (03/12):** seção 7 reescrita e aplicada: o estudo inteiro apresentado como uma série de testes A/B, com o teste final. **Decidido (Matheus):** sem proposta de teste com usuários.
 - **Feito (03/12):** conclusão (seção 8) aplicada no Google Docs e seção 1 atualizada (neural original e ajustado, híbrido, testes A/B). Texto do relatório completo.
+- **Feito (03/12):** revisão de formatação no Google Docs: corpo em 12 pt, títulos em 12 pt, fontes `Elaborado pelos autores (2026)` separadas das notas, tabelas sem bordas laterais e quebras de página (31 páginas). **Falta (à mão):** numeração de página e atualização do sumário.
+- **Decidido (03/12):** a demonstração saiu da seção 3 e virou o **Apêndice C** no Google Docs (Figuras 8 e 9; as antigas 7, 8 e 9 viraram 5, 6 e 7). Conclusão enxugada para uma página. Os nomes de arquivos em `docs/figuras/` e os `.md` do relatório mantêm a numeração antiga.
+- **Em teste (03/12):** explicação visual do neural na página do jogo (mapa de vizinhos, palavras e trechos), no branch `feat/explicacao-neural`. Falta o Italo conferir com o modelo real (resultado e tempo) antes de integrar.
+- **Feito (03/12):** os quatro aspectos da arquitetura pedidos pela professora (entrada, prioridade, sinais e custo por item) entraram na 3.1 do Google Docs como Quadro 3 (os seguintes subiram um número, até o 9). Figuras 3 e 4 regeradas com os nomes neural original e ajustado; **falta trocá-las à mão** no Google Docs (`figuras/relatorio/arquitetura_busca.png` e `fluxo_experimento.png`).
 - **Falta (03/12):** atualizar o sumário, leitura final no Google Docs e ensaio.
 
 ## Pendências

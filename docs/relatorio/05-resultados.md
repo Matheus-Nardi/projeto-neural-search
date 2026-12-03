@@ -48,7 +48,7 @@ A busca neural recupera itens mais relevantes do que as alternativas simples, **
 
 # Apêndice A – Resultados completos do teste
 
-**Quadro 8** — Matriz de avaliação: o que cada medida verifica nas listas devolvidas
+**Quadro 9** — Matriz de avaliação: o que cada medida verifica nas listas devolvidas
 
 | Dimensão | Medida | O que verifica |
 |---|---|---|
@@ -76,7 +76,7 @@ Fonte: elaborado pelos autores.
 | Híbrido de 3 listas | 0,628 | 0,282 | 0,239 | **0,635** | 0,619 |
 | Híbrido com popularidade | **0,636** | 0,279 | 0,237 | 0,597 | **0,679** |
 
-Fonte: elaborado pelos autores. Em negrito, o método recomendado e o maior valor de cada coluna. "Com avaliações": até 10 por jogo (Quadro 4); "com todas": todas as do treino com 100 caracteres ou mais, sem corte. Híbrido de 3 listas: neural ajustado sem e com avaliações e BM25 com todas. Híbrido com popularidade: neural ajustado e BM25 com todas, ambos com peso para jogos populares no fim do treino.
+Fonte: elaborado pelos autores. Em negrito, o método recomendado e o maior valor de cada coluna. "Com avaliações": até 10 por jogo (Quadro 5); "com todas": todas as do treino com 100 caracteres ou mais, sem corte. Híbrido de 3 listas: neural ajustado sem e com avaliações e BM25 com todas. Híbrido com popularidade: neural ajustado e BM25 com todas, ambos com peso para jogos populares no fim do treino.
 
 Duas variações do BM25 com pesos de palavras aprendidos no treino ficaram em 0,415 (sem avaliações) e 0,447 (com avaliações) de Recall@100.
 
