@@ -112,7 +112,7 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 - **Feito (29/11):** T17, opção "Sem reviews | Com reviews" em `/buscar`, com subiu, caiu e entrou. O índice com reviews é montado no primeiro uso; para montar na subida, `PROJETO_REVIEWS_NA_SUBIDA=1`.
 - **Feito (30/11–02/12):** embeddings do Italo (BGE-M3 base, F2 e F2_rev, sem e com reviews; validação e teste) em `artefatos/vetores/`.
 - **A decidir:** montar o índice com reviews sempre na subida; recolher o IC e as métricas secundárias na tela; unificar cores e formato pt-BR.
-- **Feito (02/12):** I03 com 84 rodadas na validação (`docs/notas/I03.md`), incluindo a grade BM25 × neural. Decisões D1-D11, E1 e E2 em `docs/notas/I02-plano-execucao.md`: **BGE-M3 ajustado (F2)** como modelo neural principal; lista do teste aprovada pela dupla.
+- **Feito (02/12):** I03 com 83 rodadas na validação (`docs/notas/I03.md`), incluindo a grade BM25 × neural. Decisões D1-D11, E1 e E2 em `docs/notas/I02-plano-execucao.md`: **BGE-M3 ajustado (F2)** como modelo neural principal; lista do teste aprovada pela dupla.
 - **Feito (02/12):** busca neural (F2, Qdrant) e híbrida na demo, também com reviews (T06, T07); página `/experimentos`; os 3 jogos sem título ficam fora só da demo.
 - **Feito (02/12):** T05, busca exata × ANN com os vetores da F2: exata 16 ms por consulta; HNSW 0,7 ms com Recall@100 real 0,619 contra 0,623; PQ 35× menor e perde 0,073 (`src/ann/`, `docs/figuras/ann_recall_latencia.png`).
 - **Feito (02/12):** reranker sem treino e ajustado em todas as 1ª etapas (validação): ajuda os métodos fracos, piora a F2 sozinho; a fusão com a F2 dá +0,015 de NDCG@10, fora do teste (proposta de A/B na seção 7).

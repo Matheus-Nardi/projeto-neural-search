@@ -33,7 +33,7 @@ flowchart TD
     P --> N["src/neural/negativos: jogos parecidos mas errados"]
     N --> FT["src/neural/finetune: ajuste do BGE-M3 em rodadas<br/>(A → T1 → T2 → T4 → T6 → F → F2)"]
     FT --> EX["src/neural/exportar: vetores do catálogo e das consultas<br/>+ top 100 por busca exata"]
-    LEX --> VAR["src/avaliacao/variacoes: 84 variações na validação<br/>(avaliações no texto, BM25 ajustado, popularidade, híbridos)"]
+    LEX --> VAR["src/avaliacao/variacoes: 83 variações na validação<br/>(avaliações no texto, BM25 ajustado, popularidade, híbridos)"]
     EX --> VAR
     EX --> RRK["src/neural/reranker + rerank_fatorial<br/>reranker em todas as 1ª etapas"]
     EX --> ANN["src/ann/benchmark: exata × HNSW × IVF × PQ"]
