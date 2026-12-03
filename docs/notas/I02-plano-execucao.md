@@ -234,3 +234,5 @@ Todos os comandos rodam a partir do worktree, com `$PY` (§0) e `$T = artefatos/
 - **E1** melhor híbrido sem popularidade no teste: **H7** (F2 + F2 com reviews + BM25 com todas, 0,640 / 0,302). Todos os híbridos ficam a menos de 0,01 de Recall@100 entre si (empate pela regra); decide o NDCG@10.
 - **E2** jogo sem texto `B00GQFXGDG` (1º em ~31% das buscas da F2): **mantido no teste** (filtrar agora seria mudar o método depois de ver a validação; vai para a seção 7) e **escondido só na demo**, com os outros 2 jogos sem título.
 - Lista final do teste (13): P0, T0, B1, B6, B4, B17, B11, N0, N1, FT-F2, N5, H7, H8.
+
+- **Correção (02/12, noite):** a amostra de 1.000 consultas do treino do reranker está **contida** nas 2.000 da comparação fatorial (mesma semente; `rng.choice` sorteia os mesmos primeiros índices), e não "~140 em comum" como estimado antes. Os números do reranker são otimistas; a conclusão (não supera a F2 sozinho) não muda. *(seção 7)*

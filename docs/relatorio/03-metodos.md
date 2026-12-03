@@ -1,6 +1,6 @@
 # 3 Baselines e modelo neural
 
-> **Status:** primeiro rascunho, a revisar pela dupla.
+> **Status:** rascunho atualizado em 02/12 (modelo neural, ajuste fino, híbrido, reranker e demo), a revisar pela dupla.
 > **Convenções:** vírgula decimal; texto impessoal; remissões no formato "(ver seção 7)". Pontos ainda não decididos, não implementados ou sem dados aparecem como **[PENDENTE]**.
 > **Origem dos números:** `docs/notas/tuning_*.csv`, `artefatos/metricas.parquet` (validação), `artefatos/catalogo.parquet`, `artefatos/popularidade.parquet` e `artefatos/consultas_val.parquet`.
 
@@ -8,9 +8,9 @@ Esta seção descreve os métodos comparados, a forma como cada um pontua os jog
 
 ## 3.1 Geração de candidatos e ranqueamento
 
-Todos os métodos recebem a consulta em texto e devolvem até 100 jogos, ordenados por uma pontuação. Os 100 itens correspondem à etapa de geração de candidatos, avaliada pelo Recall@100. A ordem nas 10 primeiras posições é avaliada pelo NDCG@10 (ver seção 1). Nos métodos implementados até aqui, a mesma pontuação seleciona e ordena os candidatos; não há um segundo modelo de ranqueamento. Todos usam o mesmo catálogo, de 46.533 jogos, as mesmas consultas e a mesma interface, `buscar(consulta, k)`, usada pela avaliação e pela demonstração. O Quadro 3 resume os métodos.
+Todos os métodos recebem a consulta em texto e devolvem até 100 jogos, ordenados por uma pontuação. Os 100 itens correspondem à etapa de geração de candidatos, avaliada pelo Recall@100. A ordem nas 10 primeiras posições é avaliada pelo NDCG@10 (ver seção 1). Nos métodos principais, a mesma pontuação seleciona e ordena os candidatos. Um segundo modelo de ranqueamento (*reranker*) foi testado sobre os 100 candidatos de cada método (seção 3.6) e não entrou na comparação final. Todos usam o mesmo catálogo, de 46.533 jogos, as mesmas consultas e a mesma interface, `buscar(consulta, k)`, usada pela avaliação e pela demonstração. O Quadro 3 resume os métodos.
 
-**[PENDENTE]** Fluxograma da arquitetura (consulta, geração de candidatos, ranqueamento e lista) e do código.
+Os fluxogramas da arquitetura e do código estão em `fluxogramas.md` **[PENDENTE: converter em figura]**.
 
 **Quadro 3** — Métodos comparados
 
@@ -19,12 +19,14 @@ Todos os métodos recebem a consulta em texto e devolvem até 100 jogos, ordenad
 | Popularidade | não | quantidade de avaliações no treino | a própria quantidade | implementado |
 | TF-IDF | sim | vetor esparso de termos | similaridade do cosseno | implementado |
 | BM25 (variante) | sim | índice esparso de termos | soma por termo | implementado |
-| Neural | sim | *embedding* denso | similaridade entre vetores | **[PENDENTE]** |
-| Híbrido (BM25 + neural) | sim | as duas anteriores | *Reciprocal Rank Fusion* | **[PENDENTE]** |
+| BGE-M3 sem ajuste | sim | *embedding* denso (1.024 dimensões) | cosseno | implementado |
+| BGE-M3 ajustado (principal) | sim | *embedding* denso, modelo ajustado com avaliações do treino | cosseno | implementado |
+| Híbrido (BM25 + neural) | sim | as duas anteriores | *Reciprocal Rank Fusion* | implementado |
+| *Reranker* (variação) | sim | consulta e jogo lidos juntos (*cross-encoder*) | nota do modelo | testado, fora do teste |
 
 Fonte: elaborado pelos autores.
 
-O texto pesquisado de cada jogo é a concatenação de título, *features* e descrição, sem as marcações HTML (ver seção 2). As avaliações não são indexadas.
+O texto pesquisado de cada jogo é a concatenação de título, *features* e descrição, sem as marcações HTML (ver seção 2). Nas variações "com avaliações", até 10 avaliações do treino, as mais votadas, com até 500 caracteres cada, são acrescentadas ao texto do jogo; jogos novos não têm avaliações no treino e ficam com o texto original.
 
 ## 3.2 Popularidade
 
@@ -96,40 +98,66 @@ O BM25 é adotado como o principal baseline léxico. Ainda assim, em 59,7% das c
 
 ## 3.4 Modelo neural
 
-Um modelo de *embedding* converte um texto em um vetor denso, no qual textos de significado próximo tendem a ficar próximos. Em geral, esse comportamento é obtido por treino contrastivo, que aproxima pares relacionados e afasta pares não relacionados. Diferentemente dos métodos léxicos, a correspondência não exige palavras em comum. O mesmo modelo vetoriza as consultas e os jogos; os vetores do catálogo são calculados uma vez, e cada consulta é vetorizada no momento da busca. Os candidatos são os jogos de vetores mais similares ao da consulta.
+Um modelo de *embedding* converte um texto em um vetor denso, no qual textos de significado próximo tendem a ficar próximos. Diferentemente dos métodos léxicos, a correspondência não exige palavras em comum. O mesmo modelo vetoriza as consultas e os jogos; os vetores do catálogo são calculados uma vez, e cada consulta é vetorizada no momento da busca. Os candidatos são os jogos de vetores mais próximos do vetor da consulta.
 
-Selecionou-se o BGE-M3 (CHEN *et al.*, 2024) como um dos modelos e o Qdrant como banco vetorial. Está prevista a comparação entre busca exata e aproximada (ver seção 4). O modelo é usado sem ajuste fino com os dados deste trabalho **[PENDENTE: confirmar]**. O Quadro 4 reúne a configuração a registrar.
+### 3.4.1 BGE-M3 sem ajuste
+
+Utilizou-se o BGE-M3 (CHEN *et al.*, 2024), modelo multilíngue de 568 milhões de parâmetros, apenas com o vetor denso. O Quadro 4 registra a configuração.
 
 **Quadro 4** — Configuração do modelo neural
 
 | Item | Valor |
 |---|---|
-| Modelos avaliados | BGE-M3; segundo modelo **[PENDENTE]** |
-| Versão ou identificador do modelo | **[PENDENTE]** |
-| Dimensão do vetor | **[PENDENTE]** |
-| Limite de *tokens* e tratamento de textos longos | **[PENDENTE]** |
-| Normalização e medida de similaridade | **[PENDENTE]** |
-| Índice usado nos resultados de qualidade | **[PENDENTE]** |
-| Equipamento e tempo de vetorização | **[PENDENTE]** |
-| Recall@100 e NDCG@10 na validação | **[PENDENTE]** |
+| Modelo | `BAAI/bge-m3`, revisão `5617a9f6`, vetor denso (token CLS) |
+| Dimensão do vetor | 1.024 |
+| Limite de *tokens* | 2.048; cortam 0,86% dos jogos e 0,08% das consultas |
+| Normalização e similaridade | vetores de norma 1; produto interno = cosseno |
+| Índice usado nos resultados de qualidade | busca exata sobre todos os 46.533 jogos (a busca aproximada é tratada na seção 4) |
+| Equipamento | NVIDIA RTX 3080 (10 GB), 62 GB de RAM; inferência em fp16, vetores gravados em float32 |
+| Tempo de vetorização (modelo ajustado) | catálogo 277 s; 14.595 consultas de validação 27 s |
 
 Fonte: elaborado pelos autores.
 
-O limite de *tokens* precisa ser registrado porque o texto dos jogos tem mediana de 141 palavras, 34,7% passam de 200 e 12,8% passam de 400. Como a descrição é o último campo concatenado, é ela que o corte atinge primeiro (ver seção 2).
+Sem ajuste, o modelo perde para o BM25 na validação (Recall@100 de 0,300 contra 0,381). Avaliação e descrição de produto são textos de tipos diferentes: "meu filho jogou o verão inteiro com os amigos" não se parece, para um modelo genérico, com "simulador de fazenda com modo cooperativo".
 
-Caso o BLaIR (HOU *et al.*, 2024) seja incluído, trata-se de um modelo pré-treinado com dados do próprio Amazon Reviews 2023. O pré-treino descarta avaliações a partir do primeiro corte temporal, mas os metadados dos itens são de 2023 (ver seções 2 e 7).
+### 3.4.2 Ajuste fino com avaliações do treino
+
+O modelo foi ajustado com pares (avaliação do treino → jogo avaliado), por aprendizado contrastivo: a perda aproxima o vetor da avaliação do vetor do seu jogo e o afasta dos demais jogos do lote (255 negativos por avaliação, lote de 256 sem jogo repetido) e de 3 negativos difíceis por par, isto é, jogos parecidos mas errados, minerados por um modelo já ajustado. Usaram-se apenas avaliações com nota 4 ou 5 e ao menos 100 caracteres, todas anteriores ao fim do treino. O ajuste não altera o texto dos jogos, de modo que a comparação com os métodos léxicos usa a mesma informação de catálogo.
+
+O ajuste foi feito em rodadas, cada uma alterando um fator em relação à melhor anterior; a vencedora em Recall@100 na validação (empate abaixo de 0,01, decidido pelo NDCG@10) seguia adiante (Tabela 12).
+
+**Tabela 12** — Rodadas do ajuste fino (validação)
+
+| Rodada | O que mudou | Recall@100 | NDCG@10 |
+|---|---|---:|---:|
+| Sem ajuste | — | 0,300 | 0,110 |
+| A | 144 mil pares (até 10 por jogo), 1 época | 0,518 | 0,193 |
+| T1 | escala da perda 20 → 50 | 0,521 | 0,195 |
+| T2 | + 3 negativos difíceis por par | 0,535 | 0,218 |
+| T4 | taxa de aprendizado 1e-5 → 2e-5 | 0,554 | 0,233 |
+| T6 | 2 épocas | 0,577 | 0,242 |
+| F | até 50 avaliações por jogo (302 mil pares) | 0,621 | 0,282 |
+| **F2 (adotada)** | negativos minerados pela F, +1 época | **0,629** | **0,289** |
+
+Fonte: elaborado pelos autores. Testadas e descartadas: só pares sem ruído (0,517) e lote de 1.024 (0,532).
+
+O treino usou precisão mista (fp16 com pesos mestres em fp32), estado do otimizador na memória principal e GradCache, que permite o lote de 256 com memória de vídeo limitada. A rodada F2 é o **modelo neural principal** deste trabalho. Uma variação treinada com avaliações também no texto do jogo (F2_rev) empatou com ela e não foi adotada.
 
 ## 3.5 Busca híbrida
 
-Está prevista a combinação do BM25 com o modelo neural por *Reciprocal Rank Fusion* (RRF) (CORMACK; CLARKE; BÜTTCHER, 2009):
+A combinação do BM25 com o modelo neural usa *Reciprocal Rank Fusion* (RRF) (CORMACK; CLARKE; BÜTTCHER, 2009):
 
-`RRF(d) = Σ_m  1 / (c + posição_m(d))`
+`RRF(d) = Σ_m  w_m / (c + posição_m(d))`
 
-A fusão usa apenas a posição do jogo em cada lista, o que dispensa converter pontuações de escalas diferentes. O valor inicial de *c* é 60, a ajustar na validação. Um jogo ausente de uma das listas não recebe parcela dela.
+A fusão usa apenas a posição do jogo em cada lista, o que dispensa converter pontuações de escalas diferentes. O modelo neural tem peso 1, e o BM25, peso *w*; *c* e *w* foram escolhidos na metade mais antiga da validação. Foram testadas todas as combinações entre quatro versões do BM25 (oficial, com avaliações, ajustado e ajustado com avaliações) e seis versões do modelo neural (seção 6). Com o modelo sem ajuste, a fusão eleva o Recall@100 de 0,300 para até 0,458; com o modelo ajustado, o ganho máximo é de 0,004. Na demonstração, o híbrido junta o modelo ajustado e o BM25 com *c* = 60 e *w* = 0,1.
 
-**[PENDENTE]** Implementar a fusão, que depende dos resultados do modelo neural, e registrar o valor de *c* e as métricas.
+## 3.6 Reordenação (*reranker*)
 
-## 3.6 Sistema de demonstração
+Testou-se a arquitetura em duas etapas: os 100 candidatos de cada método são reordenados por um *cross-encoder*, o `bge-reranker-v2-m3`, que lê a consulta e o texto do jogo juntos e devolve uma nota. Por ser mais caro, ele só é aplicado aos candidatos e não altera o Recall@100. A avaliação usou uma amostra fixa de 2.000 consultas da validação e todas as 24 primeiras etapas, pontuando cada par (consulta, jogo) uma única vez.
+
+Sem ajuste, o *reranker* reduz o NDCG@10 do modelo ajustado de 0,304 para 0,163. Ele foi treinado com perguntas de busca, não com avaliações. Ajustado com os mesmos pares do bi-encoder, chegou a 0,272 no primeiro terço da época e piorou no segundo (0,267), com a perda de treino ainda em queda; o treino foi interrompido por regra definida antes. O *reranker* ajustado melhora os métodos mais fracos (BM25: 0,138 → 0,228), mas não supera o modelo ajustado sozinho e, por regra fixada antes, não entrou no teste. A combinação das duas ordens é discutida na seção 7, como proposta de teste A/B.
+
+## 3.7 Sistema de demonstração
 
 O Amazontins é uma plataforma própria, criada para mostrar o experimento em funcionamento. Foi desenvolvida em FastAPI, com páginas em Jinja2 e HTMX, e lê o mesmo catálogo em Parquet usado na avaliação. A busca chama os mesmos motores, pela interface `buscar(consulta, k)`. A interface identifica a demonstração como acadêmica e não usa a marca da Amazon.
 
@@ -157,7 +185,9 @@ A página do jogo (Figura 9) explica a pontuação léxica, com a contribuição
 
 Fonte: elaborado pelos autores.
 
-**[PENDENTE]** Busca neural e híbrida na tela, comparação dos métodos lado a lado, página de métricas, controle da busca aproximada e execução em Docker.
+A busca oferece também o modelo neural ajustado e o híbrido, cada um sem e com avaliações no texto do jogo, com selos que indicam quanto cada jogo subiu ou caiu ao ligar as avaliações. A consulta é vetorizada pelo modelo ajustado, e os vizinhos mais próximos são buscados no Qdrant, com índice HNSW (ver seção 4). Os três jogos sem título do catálogo ficam ocultos apenas na demonstração (ver seção 7). A página "Experimentos" resume o ajuste fino, as variações, os híbridos e o *reranker* na validação.
+
+**[PENDENTE]** Capturas das telas neural, híbrida e "Experimentos"; comparação lado a lado (`/comparar`); execução em Docker.
 
 ## Referências desta seção
 
