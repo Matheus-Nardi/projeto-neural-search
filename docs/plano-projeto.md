@@ -123,7 +123,8 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 - **Feito (02/12):** reranker sem treino e ajustado em todas as 1ª etapas (validação): ajuda os métodos fracos, piora a F2 sozinho; a fusão com a F2 dá +0,015 de NDCG@10, fora do teste (proposta de A/B na seção 7).
 - **Feito (02/12):** T11, teste rodado uma única vez (`docs/notas/T11-teste.md`): F2 0,620 / 0,287; BM25 0,396 / 0,140; BGE-M3 sem ajuste 0,329 / 0,134.
 - **Feito (03/12):** branch do Italo integrado no `main` local. A seção 3 ficou na versão enxuta; a versão longa dele está em `git show ced5d29:docs/relatorio/03-metodos.md`. A demo roda na máquina do Italo.
-- **Falta (03/12):** trocar os nomes internos (F2, F2_rev) por nomes claros em `/experimentos` e `/metricas`; seções 4, 5, 6 e 8 e pendentes da 3 e da 7 no Google Docs; ensaio.
+- **Feito (03/12):** nomes claros em `/experimentos` e `/metricas`, com legenda: BGE-M3 base = **neural original**; F2 = **neural ajustado**; F2_rev = neural ajustado + treino extra com reviews; BM25 ajustado = BM25 com pesos aprendidos; H3 (o da demo, sem reviews) = híbrido simples; H7 (o do teste) = híbrido de 3 listas; rodadas A, T1, T2, T4, T6 e F = versões 1 a 6, e F2 = versão 7. Usar os mesmos nomes no relatório; código e arquivos mantêm os internos.
+- **Falta (03/12):** seções 4, 5, 6 e 8 e pendentes da 3 e da 7 no Google Docs; ensaio.
 
 ## Pendências
 

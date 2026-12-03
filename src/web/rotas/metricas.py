@@ -75,8 +75,8 @@ COR_COM_REVIEWS = "#e47911"
 INFO_METODO: dict[str, dict[str, str]] = {
     "bm25": {"rotulo": "BM25", "tipo": "Léxico", "cor": "#d95926", "cor_clara": "#f5cbb8"},
     "tfidf": {"rotulo": "TF-IDF", "tipo": "Léxico", "cor": "#3987e5", "cor_clara": "#c2dcf8"},
-    "bge": {"rotulo": "BGE-M3 base", "tipo": "Neural denso, sem ajuste", "cor": "#7a8a99", "cor_clara": "#d5dde4"},
-    "bge_ft2": {"rotulo": "BGE-M3 ajustado", "tipo": "Neural denso, ajustado (F2)", "cor": "#199e70", "cor_clara": "#b5e6d4"},
+    "bge": {"rotulo": "Neural original", "tipo": "BGE-M3 sem ajuste", "cor": "#7a8a99", "cor_clara": "#d5dde4"},
+    "bge_ft2": {"rotulo": "Neural ajustado", "tipo": "BGE-M3 treinado com reviews", "cor": "#199e70", "cor_clara": "#b5e6d4"},
     "popularidade": {
         "rotulo": "Popularidade",
         "tipo": "Baseline sem texto",

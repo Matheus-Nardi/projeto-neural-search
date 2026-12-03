@@ -28,14 +28,14 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 TRAJETORIA: tuple[tuple[str, str, str], ...] = (
-    ("N0", "BGE-M3 base", "sem ajuste"),
-    ("FT-A", "Rodada A", "1º ajuste: 144 mil pares review → jogo, 1 época"),
-    ("FT-T1", "T1", "escala da perda 20 → 50"),
-    ("FT-T2", "T2", "+ 3 negativos difíceis por par"),
-    ("FT-T4", "T4", "taxa de aprendizado 1e-5 → 2e-5"),
-    ("FT-T6", "T6", "2 épocas"),
-    ("FT-F", "F", "até 50 reviews por jogo (302 mil pares)"),
-    ("FT-F2", "F2", "negativos minerados pela F, +1 época"),
+    ("N0", "Neural original", "BGE-M3 sem ajuste"),
+    ("FT-A", "Versão 1", "144 mil pares review → jogo, 1 época"),
+    ("FT-T1", "Versão 2", "escala da perda 20 → 50"),
+    ("FT-T2", "Versão 3", "+ 3 jogos parecidos, mas errados, por par"),
+    ("FT-T4", "Versão 4", "taxa de aprendizado 1e-5 → 2e-5"),
+    ("FT-T6", "Versão 5", "2 épocas"),
+    ("FT-F", "Versão 6", "até 50 reviews por jogo (302 mil pares)"),
+    ("FT-F2", "Neural ajustado (versão 7)", "+1 época, com novos jogos parecidos"),
 )
 SEM_GANHO: tuple[tuple[str, str], ...] = (("FT-T3", "só pares sem ruído"), ("FT-T5", "lote 256 → 1.024"))
 
@@ -43,28 +43,29 @@ SEM_GANHO: tuple[tuple[str, str], ...] = (("FT-T3", "só pares sem ruído"), ("F
 GRUPOS: tuple[tuple[str, tuple[tuple[str, str, str], ...]], ...] = (
     ("Baselines", (("P0", "Popularidade (total no treino)", "principal"), ("T0", "TF-IDF", "principal"),
                    ("B1", "BM25", "principal"))),
-    ("BM25: variações", (("B6", "BM25 + 10 reviews", "reviews"), ("B4", "BM25 ajustado (peso por palavra)", ""),
-                         ("B17", "BM25 ajustado + 10 reviews", "reviews"),
-                         ("B11", "BM25 + todas as reviews (reforçado)", "reviews"),
-                         ("B16", "BM25 reforçado + ajustado + popularidade", "popularidade"))),
-    ("BGE-M3", (("N0", "BGE-M3 base", "principal"), ("N1", "BGE-M3 base + 10 reviews", "reviews"),
-                ("FT-F2", "BGE-M3 ajustado (F2)", "principal"), ("N5", "F2 + 10 reviews", "reviews"),
-                ("N10", "F2_rev (treinada com reviews no jogo)", ""), ("N9", "F2_rev + 10 reviews", "reviews"),
-                ("N8", "F2, média dos vetores sem e com reviews", ""), ("N6", "F2 + popularidade", "popularidade"))),
-    ("Híbridos (RRF)", (("H3", "F2 + BM25", ""), ("H7", "F2 + F2 com reviews + BM25 com todas", "reviews"),
-                        ("H8", "F2 + BM25 com todas, ambos com popularidade", "popularidade"))),
+    ("BM25: variações", (("B6", "BM25, com reviews", "reviews"), ("B4", "BM25 com pesos aprendidos", ""),
+                         ("B17", "BM25 com pesos aprendidos, com reviews", "reviews"),
+                         ("B11", "BM25 com todas as reviews do treino", "reviews"),
+                         ("B16", "BM25 com todas as reviews, pesos aprendidos e popularidade", "popularidade"))),
+    ("Neural (BGE-M3)", (("N0", "Neural original", "principal"), ("N1", "Neural original, com reviews", "reviews"),
+                ("FT-F2", "Neural ajustado", "principal"), ("N5", "Neural ajustado, com reviews", "reviews"),
+                ("N10", "Neural ajustado + treino extra com reviews", ""), ("N9", "Neural ajustado + treino extra, com reviews", "reviews"),
+                ("N8", "Neural ajustado, média dos vetores sem e com reviews", ""), ("N6", "Neural ajustado + popularidade", "popularidade"))),
+    ("Híbridos (RRF)", (("H3", "Híbrido simples: neural ajustado + BM25", ""), ("H7", "Híbrido de 3 listas: neural ajustado sem e com reviews + BM25 com todas as reviews", "reviews"),
+                        ("H8", "Híbrido com popularidade: neural ajustado + BM25 com todas as reviews", "popularidade"))),
 )
 # cada linha comparada com a base de onde saiu (a pergunta "essa mudança ajudou?"), e não com o melhor método
 BASE: dict[str, str] = {"B6": "B1", "B4": "B1", "B17": "B1", "B11": "B1", "B16": "B1", "N0": "B1", "N1": "N0",
                         "FT-F2": "N0", "N5": "FT-F2", "N10": "FT-F2", "N9": "FT-F2", "N8": "FT-F2", "N6": "FT-F2",
                         "H3": "FT-F2", "H7": "FT-F2", "H8": "FT-F2", "T0": "B1"}
-NOME_BASE: dict[str, str] = {"B1": "BM25", "N0": "BGE-M3 base", "FT-F2": "F2"}
+NOME_BASE: dict[str, str] = {"B1": "BM25", "N0": "Neural original", "FT-F2": "Neural ajustado"}
 EMPATE = 0.005                       # diferenças de Recall@100 menores que isso aparecem como empate
 
-LEXICOS: tuple[tuple[str, str], ...] = (("B1", "BM25"), ("B6", "BM25 + reviews"), ("B4", "BM25 ajustado"),
-                                        ("B17", "ajustado + reviews"))
-NEURAIS: tuple[tuple[str, str], ...] = (("N0", "Base"), ("N1", "Base + reviews"), ("FT-F2", "F2"),
-                                        ("N5", "F2 + reviews"), ("N10", "F2_rev"), ("N9", "F2_rev + reviews"))
+LEXICOS: tuple[tuple[str, str], ...] = (("B1", "BM25"), ("B6", "BM25 com reviews"), ("B4", "BM25 com pesos aprendidos"),
+                                        ("B17", "BM25 com pesos e reviews"))
+NEURAIS: tuple[tuple[str, str], ...] = (("N0", "Original"), ("N1", "Original, com reviews"), ("FT-F2", "Ajustado"),
+                                        ("N5", "Ajustado, com reviews"), ("N10", "Ajustado + treino extra"),
+                                        ("N9", "Ajustado + treino extra, com reviews"))
 RERANKER_IDS: tuple[str, ...] = ("N0", "N1", "B1", "B6", "B4", "B17", "FT-F2", "N5", "N10", "N9", "H3", "H7", "H8")
 
 
@@ -126,7 +127,7 @@ def grafico_trajetoria(d: pd.DataFrame) -> dict[str, Any] | None:
             "bm25_x": x0 + escala(bm25) if bm25 else None, "bm25": fmt(bm25) if bm25 else "",
             "ticks": [{"x": x0 + escala(t), "rotulo": fmt(t, 1)} for t in (0, .1, .2, .3, .4, .5, .6, .7)],
             "y_eixo": altura - 18,
-            "sem_ganho": [f"{rid.replace('FT-', '')} ({muda}): {fmt(d.loc[rid, 'recall@100'])}"
+            "sem_ganho": [f"{muda}: {fmt(d.loc[rid, 'recall@100'])}"
                           for rid, muda in SEM_GANHO if rid in d.index]}
 
 
@@ -215,13 +216,14 @@ def tabela_teste(art: Path) -> dict[str, Any] | None:
         return None
     d = pd.read_csv(arq)
     principais = {"B1", "N0", "FT-F2"}
+    nomes = {rid: r for _, itens in GRUPOS for rid, r, _ in itens}   # o CSV guarda os nomes internos (F2...)
     topo = float(d["recall@100"].max())
     bm25 = float(d.loc[d["id"] == "B1", "recall@100"].iloc[0]) if (d["id"] == "B1").any() else None
     linhas = []
     for _, r in d.iterrows():
         cor = "#199e70" if r["id"] == "FT-F2" else "#7cc7a8" if r["id"] in ("N5", "H7", "H8") else \
               "#aab7c4" if r["id"] in ("N0", "N1") else "#e8a17a" if r["id"] != "P0" else "#d9c27a"
-        linhas.append({"rotulo": r["metodo"], "principal": r["id"] in principais, "r100": fmt(r["recall@100"]),
+        linhas.append({"rotulo": nomes.get(r["id"], r["metodo"]), "principal": r["id"] in principais, "r100": fmt(r["recall@100"]),
                        "ndcg": fmt(r["ndcg@10"]), "novo": fmt(r["recall@100_novo"]),
                        "conhecido": fmt(r["recall@100_conhecido"]), "pct": round(100 * r["recall@100"] / topo, 1),
                        "cor": cor})

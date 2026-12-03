@@ -1,0 +1,10 @@
+<style>
+  .legenda-nomes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; margin: 18px 0 0; padding: 16px 20px; background: #fff; border-radius: 12px; color: #0f1111; }
+  .legenda-nomes dt { font-size: 14px; font-weight: 800; }
+  .legenda-nomes dd { margin: 3px 0 0; font-size: 13.5px; line-height: 1.45; color: #3c4043; }
+</style>
+<dl class="legenda-nomes" aria-label="O que significa cada nome">
+  <div><dt>Neural original</dt><dd>O modelo BGE-M3 como foi publicado, sem treino nosso.</dd></div>
+  <div><dt>Neural ajustado</dt><dd>O mesmo modelo, treinado por nós com 302 mil pares "review → jogo" do passado. As reviews <strong>ensinam o modelo</strong>; o texto do jogo não muda.</dd></div>
+  <div><dt>Com reviews</dt><dd>Até 10 reviews do passado, as mais votadas, <strong>entram no texto do jogo</strong> pesquisado. Jogos novos não têm reviews.</dd></div>
+</dl>
