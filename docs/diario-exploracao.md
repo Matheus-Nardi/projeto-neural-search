@@ -399,3 +399,15 @@ Detalhes em `notas/I03.md` e `notas/I03-rodadas.md`; código em `src/avaliacao/v
 
 - Vi que, apagando da review toda palavra que ela divide com os metadados do jogo certo, a F2 vai de 0,623 a 0,335, o BM25 com todas as reviews de 0,484 a 0,164 e o BGE-M3 base de 0,294 a 0,054; apagar a mesma quantidade de outras palavras quase não muda nada.
   → A vantagem da F2 sobre o BM25 cresce sem o termo exato (+0,139 → +0,171), mas a F2 também depende dele. *(seções 6, 7)*
+
+## 2026-12-02 — Grade de híbridos, reranker, ANN e teste (Italo)
+
+- Vi que juntar cada BM25 (oficial, com reviews, ajustado, ajustado + reviews) com cada modelo neural ajuda muito o BGE-M3 sem ajuste (0,300 → até 0,458) e quase nada o ajustado (0,629 → no máximo 0,633).
+  → O ajuste fino já absorveu o que o casamento de palavras trazia; o híbrido não é o método recomendado. *(seções 5, 6)*
+- Vi que o reranker bge-reranker-v2-m3 sem treino derruba o NDCG@10 da F2 (0,304 → 0,163) e, com reviews no texto do jogo, zera os jogos novos (0,269 → 0,069); ajustado com os nossos pares, chega a 0,272 e piora antes de alcançar a F2.
+  → Treino interrompido pela regra D6; o reranker não entra no teste (D7). Combinado com a ordem da F2 (30%), dá +0,015 [+0,008; +0,021] na validação: vira a proposta de teste A/B. *(seções 3, 6, 7)*
+- Vi que a busca exata da F2 leva 16 ms por consulta numa thread e o HNSW 0,7 ms, com Recall@100 real 0,619 contra 0,623; o PQ ocupa 35× menos memória e perde 0,073.
+  → Pergunta 2: neste tamanho a exata já basta; o HNSW é a escolha quando o catálogo crescer. *(seção 4)*
+- Vi que, no teste (12.085 consultas, rodado uma vez), a F2 tem 0,620 / 0,287 contra 0,396 / 0,140 do BM25, e o BGE-M3 sem ajuste 0,329 / 0,134; nos jogos novos, a F2 chega a 0,633.
+  → Pergunta 1: a busca neural vence só depois do ajuste ao domínio. A validação previu bem o teste (0,629 → 0,620). *(seções 5, 7, 8)*
+

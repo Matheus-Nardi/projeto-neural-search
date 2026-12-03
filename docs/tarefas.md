@@ -26,14 +26,14 @@ Status: ⬜ a fazer · 🟦 em andamento · ✅ integrada · ⛔ bloqueada. Só 
 | T02 | Popularidade, TF-IDF e BM25 | T00 (rodar: T01) | 1 | 27/11 | agente | ✅ |
 | T03 | Métricas | T00 | 1 | 28/11 | agente | ✅ |
 | T04 | Web: loja e busca | T00 | 1 | 27/11 | agente | ✅ |
-| T05 | Benchmark exata x ANN | T00 | 1 | 28/11 | agente | ⬜ |
-| I01 | Entregar resultados e vetores neurais | T01 | 2 | 28/11 | Italo | ⬜ |
-| T06 | Importar o motor neural | I01 | 2 | 29/11 | agente | ⬜ |
-| T07 | Busca híbrida (RRF) | T02 (rodar: T06) | 2 | 29/11 | agente | ⬜ |
+| T05 | Benchmark exata x ANN | T00 | 1 | 28/11 | agente | ✅ |
+| I01 | Entregar resultados e vetores neurais | T01 | 2 | 28/11 | Italo | ✅ |
+| T06 | Importar o motor neural | I01 | 2 | 29/11 | agente | ✅ |
+| T07 | Busca híbrida (RRF) | T02 (rodar: T06) | 2 | 29/11 | agente | ✅ |
 | T08 | Web: comparar e métricas | T03, T04 | 2 | 29/11 | agente | 🟦 |
 | T09 | Modo "sem cola" | T02, T03 | 2 | 29/11 | agente | ✅ |
 | T10 | Web: controle de ANN | T04, T05 (final: T06) | 3 | 30/11 | agente | ⬜ |
-| T11 | Rodada oficial de resultados | T03, T07, T09, T06 | 3 | 30/11 | agente (sozinho) | ⬜ |
+| T11 | Rodada oficial de resultados | T03, T07, T09, T06 | 3 | 30/11 | agente (sozinho) | ✅ |
 | T12 | Docker: web e Qdrant | T04 (neural: T06) | 3 | 30/11 | agente | ⬜ |
 | T13 | Marcar itens suspeitos no catálogo | T02, T04 | 2 | 29/11 | agente | ✅ |
 | T14 | Web: detalhes do jogo e explicação TF-IDF/BM25 | T02, T04 | 2 | 29/11 | agente | ✅ |
