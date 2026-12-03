@@ -124,7 +124,12 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 - **Feito (02/12):** T11, teste rodado uma única vez (`docs/notas/T11-teste.md`): F2 0,620 / 0,287; BM25 0,396 / 0,140; BGE-M3 sem ajuste 0,329 / 0,134.
 - **Feito (03/12):** branch do Italo integrado no `main` local. A seção 3 ficou na versão enxuta; a versão longa dele está em `git show ced5d29:docs/relatorio/03-metodos.md`. A demo roda na máquina do Italo.
 - **Feito (03/12):** nomes claros em `/experimentos` e `/metricas`, com legenda: BGE-M3 base = **neural original**; F2 = **neural ajustado**; F2_rev = neural ajustado + treino extra com reviews; BM25 ajustado = BM25 com pesos aprendidos; H3 (o da demo, sem reviews) = híbrido simples; H7 (o do teste) = híbrido de 3 listas; rodadas A, T1, T2, T4, T6 e F = versões 1 a 6, e F2 = versão 7. Usar os mesmos nomes no relatório; código e arquivos mantêm os internos.
-- **Falta (03/12):** seções 4, 5, 6 e 8 e pendentes da 3 e da 7 no Google Docs; ensaio.
+- **Feito (03/12):** seção 5 e Apêndice A aplicados no Google Docs, com a Figura 8 inserida. **Decidido:** figura conta a história, uma tabela pequena no texto e tabelas completas no apêndice; mesmo formato nas seções 4, 6 e 7.
+- **Feito (03/12):** seção 4 e Apêndice B aplicados no Google Docs; Figura 7 (`figuras/relatorio/ann_resumo.png`) a inserir. Tempo total da busca neural medido na demo: mediana de 74 ms (consulta curta) e 101 ms (avaliação inteira).
+- **Feito (03/12):** seção 3 atualizada no Google Docs (ajuste fino, híbridos e *reranker*); Quadros 6 e 7 antigos viraram 7 e 8. Seção 6 aplicada (Figura 9, `figuras/relatorio/palavras_em_comum.png`, a inserir).
+- **Feito (03/12):** seção 7 reescrita e aplicada: o estudo inteiro apresentado como uma série de testes A/B, com o teste final. **Decidido (Matheus):** sem proposta de teste com usuários.
+- **Feito (03/12):** conclusão (seção 8) aplicada no Google Docs e seção 1 atualizada (neural original e ajustado, híbrido, testes A/B). Texto do relatório completo.
+- **Falta (03/12):** atualizar o sumário, leitura final no Google Docs e ensaio.
 
 ## Pendências
 

@@ -1,11 +1,11 @@
 # 3 Baselines e modelo neural
 
-> **Status:** versão enxuta, aplicada no Google Docs em 01/12 (figuras pendentes). Modelo neural e híbrido dependem da entrega de Italo.
+> **Status:** aprovada por Matheus e aplicada no Google Docs em 03/12. Números do ajuste fino e dos híbridos: `docs/notas/I02.md`, `I03.md` e `I03-rodadas.md`.
 > **Convenções:** vírgula decimal; texto impessoal; **[PENDENTE]** marca o que falta; [FIGURA] descreve o que cada figura, inserida à mão, precisa mostrar.
 
 ## 3.1 Geração de candidatos e ranqueamento
 
-A busca é analisada em duas etapas: a geração de candidatos reduz os 46.533 jogos a 100, avaliada pelo Recall@100, e o ranqueamento define a ordem, avaliada pelo NDCG@10 nas 10 primeiras posições. Nos métodos implementados, a mesma pontuação faz as duas etapas, sem um segundo modelo de ranqueamento. A Figura 3 mostra o caminho de uma consulta até a lista exibida.
+A busca é analisada em duas etapas: a geração de candidatos reduz os 46.533 jogos a 100, avaliada pelo Recall@100, e o ranqueamento define a ordem, avaliada pelo NDCG@10 nas 10 primeiras posições. Nos métodos comparados no teste, a mesma pontuação faz as duas etapas. Também foi avaliado um segundo modelo só para reordenar os 100 candidatos, o *reranker* (ver seção 3.5). A Figura 3 mostra o caminho de uma consulta até a lista exibida.
 
 **Figura 3** — Arquitetura da busca: da consulta em texto à lista ordenada, com a geração de candidatos e o ranqueamento de cada método
 
@@ -25,15 +25,16 @@ Fonte: elaborado pelos autores.
 
 O Quadro 3 apresenta os métodos comparados.
 
-**Quadro 3** — Métodos comparados, com a representação de cada jogo, a forma de pontuação e a situação da implementação
+**Quadro 3** — Métodos comparados, com a representação de cada jogo e a forma de pontuação
 
-| Método | Representação do jogo | Pontuação | Situação |
-|---|---|---|---|
-| Popularidade | quantidade de avaliações no treino | a própria quantidade; ignora a consulta | implementado |
-| TF-IDF | vetor esparso de palavras e pares de palavras | similaridade do cosseno | implementado |
-| BM25 (variante) | índice esparso de palavras | soma dos pesos dos termos em comum | implementado |
-| Neural (BGE-M3) | vetor denso (*embedding*) | similaridade entre vetores | **[PENDENTE]** |
-| Híbrido | BM25 e neural | fusão das posições | **[PENDENTE]** |
+| Método | Representação do jogo | Pontuação |
+|---|---|---|
+| Popularidade | quantidade de avaliações no treino | a própria quantidade; ignora a consulta |
+| TF-IDF | vetor esparso de palavras e pares de palavras | similaridade do cosseno |
+| BM25 (variante) | índice esparso de palavras | soma dos pesos dos termos em comum |
+| Neural original | vetor denso (*embedding*) do BGE-M3 como publicado | similaridade do cosseno |
+| Neural ajustado | vetor denso do BGE-M3 treinado com avaliações de jogos | similaridade do cosseno |
+| Híbrido | listas do BM25 e do neural ajustado | fusão das posições |
 
 Fonte: elaborado pelos autores.
 
@@ -54,34 +55,51 @@ Cada método que lê a consulta é testado com duas versões do texto do jogo, m
 
 Fonte: elaborado pelos autores.
 
-Somente avaliações do período de treino entram no texto, para que nenhuma consulta de validação ou de teste faça parte do que é pesquisado. Os jogos sem avaliação elegível mantêm o texto base. Os resultados das duas versões são comparados na seção 5.
+Somente avaliações do período de treino entram no texto, para que nenhuma consulta de validação ou de teste faça parte do que é pesquisado. Os jogos sem avaliação elegível mantêm o texto base. O BM25 também foi testado com todas as avaliações do treino com 100 caracteres ou mais, sem corte. As versões são comparadas na seção 5 e no Apêndice A; o TF-IDF com avaliações foi medido somente na validação, em que passou de 36 para 43 acertos em cada 100 buscas.
 
 ## 3.4 Ajuste dos parâmetros
 
-Os parâmetros do TF-IDF e do BM25 foram escolhidos somente na validação, dividida no tempo em duas metades: a mais antiga escolhe a configuração, e a mais recente confere se o ganho se mantém. O teste não foi usado. Na metade mais recente, com o texto base, o ajuste elevou o Recall@100 do BM25 de 0,265 para 0,384 e o do TF-IDF de 0,348 para 0,362. No BM25, a maior parte do ganho veio de uma lista maior de *stopwords*, que também remove palavras presentes em nomes de jogos: a busca por *Call of Duty* considera apenas *duty* (ver seção 7). Os mesmos parâmetros são usados na versão com avaliações, sem novo ajuste.
+Os parâmetros do TF-IDF e do BM25 foram escolhidos somente na validação, dividida no tempo em duas metades: a mais antiga escolhe a configuração, e a mais recente confere se o ganho se mantém. O teste não foi usado. Na metade mais recente, com o texto base, o ajuste elevou o Recall@100 do BM25 de 0,265 para 0,384 e o do TF-IDF de 0,348 para 0,362. No BM25, a maior parte do ganho veio de uma lista maior de *stopwords*, que também remove palavras presentes em nomes de jogos: a busca por *Call of Duty* considera apenas *duty*. Os mesmos parâmetros são usados na versão com até 10 avaliações; na versão com todas, os do BM25 foram escolhidos de novo, também na validação.
 
 ## 3.5 Modelo neural e busca híbrida
 
-Um modelo de *embedding* converte textos em vetores, de modo que textos de significado próximo tendem a ficar próximos, mesmo sem palavras em comum. Consultas e jogos são vetorizados pelo mesmo modelo, o BGE-M3 (CHEN *et al.*, 2024), e os candidatos são os jogos de vetores mais similares ao da consulta (ver seção 4). O Quadro 5 registra a configuração.
+Um modelo de *embedding* converte textos em vetores, de modo que textos de significado próximo tendem a ficar próximos, mesmo sem palavras em comum. Consultas e jogos são vetorizados pelo mesmo modelo, o BGE-M3 (CHEN *et al.*, 2024), e os candidatos são os jogos de vetores mais similares ao da consulta (ver seção 4). O modelo é usado de duas formas.
+
+O **neural original** é o BGE-M3 como foi publicado, sem treino adicional. Ele reconhece textos de sentido parecido, mas não foi preparado para ligar a opinião de um jogador à descrição de uma loja.
+
+O **neural ajustado** é o mesmo modelo depois de um ajuste fino. Ele recebeu cerca de 302 mil pares formados por uma avaliação do treino e o jogo avaliado, com nota 4 ou 5. A cada par, o treino aproxima o vetor da avaliação do vetor do jogo certo e o afasta dos vetores de outros jogos, entre eles alguns parecidos, mas errados (aprendizado contrastivo). Nenhuma avaliação da validação ou do teste foi usada no treino, e o texto dos jogos não muda. As versões do ajuste foram comparadas na validação, e a melhor foi levada ao teste. O Quadro 5 reúne a configuração.
 
 **Quadro 5** — Configuração do modelo neural usado na comparação
 
 | Item | Valor |
 |---|---|
-| Modelo e versão | BGE-M3, somente vetor denso; versão **[PENDENTE]** |
-| Ajuste fino | **[PENDENTE]** |
-| Dimensão do vetor | **[PENDENTE]** |
-| Limite de *tokens* | 2.048 (previsto; confirmar) |
-| Normalização e similaridade | **[PENDENTE]** |
-| Equipamento e tempo de vetorização | **[PENDENTE]** |
+| Modelo | BGE-M3 (`BAAI/bge-m3`), somente vetor denso |
+| Ajuste fino | 301.799 pares do treino, até 50 por jogo |
+| Dimensão do vetor | 1.024 |
+| Limite de *tokens* | 2.048; corta 0,86% dos jogos e 0,08% das consultas |
+| Similaridade | cosseno, com vetores de norma 1 |
+| Equipamento | placa de vídeo NVIDIA RTX 3080, de 10 GB |
+| Tempo de vetorização | 277 s para o catálogo inteiro |
 
 Fonte: elaborado pelos autores.
 
-**[PENDENTE]** Busca híbrida: combinação das listas do BM25 e do BGE-M3 por *Reciprocal Rank Fusion*, que soma 1 / (*c* + posição) de cada jogo, com *c* inicial igual a 60 (CORMACK; CLARKE; BÜTTCHER, 2009).
+A **busca híbrida** junta as listas de mais de um método por *Reciprocal Rank Fusion* (CORMACK; CLARKE; BÜTTCHER, 2009): cada jogo soma *peso* / (*c* + posição) em cada lista, e os mais bem colocados no conjunto ficam no topo. O peso e o *c* foram escolhidos na validação. O Quadro 6 separa as combinações usadas.
+
+**Quadro 6** — Combinações usadas na busca híbrida e onde cada uma aparece
+
+| Híbrido | Listas combinadas | Uso |
+|---|---|---|
+| Simples | neural ajustado e BM25 | demonstração |
+| De 3 listas | neural ajustado sem avaliações, neural ajustado com avaliações e BM25 com todas as avaliações | teste |
+| Com popularidade | neural ajustado e BM25 com todas as avaliações, ambos com peso para jogos populares no fim do treino | teste |
+
+Fonte: elaborado pelos autores.
+
+Por fim, testou-se um ***reranker***, modelo que lê a consulta e o texto de cada candidato juntos para reordenar os 100 jogos. Em uma amostra de 2.000 consultas da validação, ele melhorou os métodos mais fracos, mas sozinho piorou a ordem do neural ajustado. Por isso, pela regra definida antes do teste, ficou fora da comparação final.
 
 ## 3.6 Demonstração
 
-Uma loja acadêmica própria, o Amazontins, executa os mesmos métodos da avaliação. Na tela de busca, é possível escolher o método e a versão do texto, ver o tempo de resposta e identificar as palavras que mais pesaram em cada jogo (Figura 5).
+Uma loja acadêmica própria, o Amazontins, executa os mesmos métodos da avaliação. Na tela de busca, é possível escolher o método e a versão do texto, ver o tempo de resposta e, nos métodos de palavras, identificar as que mais pesaram em cada jogo (Figura 5). As buscas neural e híbrida usam o neural ajustado e o índice HNSW do Qdrant.
 
 **Figura 5** — Busca na demonstração Amazontins: escolha do método e da versão do texto, tempo de resposta e resultados do BM25 para a consulta *farming game with co-op multiplayer*
 

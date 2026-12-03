@@ -1,65 +1,65 @@
-# 4 Busca exata contra busca aproximada (ANN)
+# 4 Busca exata contra ANN: ANN Recall e latência
 
-> **Status:** rascunho de 02/12, a revisar pela dupla.
-> **Origem dos números:** `artefatos/ann/ann_completo.csv`, `artefatos/ann/info.json`; código em `src/ann/benchmark.py`.
+> **Status:** versão de leitura leve (03/12), aprovada por Matheus e aplicada no Google Docs em 03/12, com o Apêndice B (Figura 7 a inserir). Rascunho longo de Italo: `git show 47242b0:docs/relatorio/04-ann.md`.
+> **Origem dos números:** índices em `artefatos/ann/ann_completo.csv` (máquina de Italo; código em `src/ann/benchmark.py`). Tempo total medido em 03/12 na demo, pelo valor "Tempo da busca" da tela (k = 20), com amostra de 105 avaliações da validação (semente 42) e as 5 primeiras medidas descartadas como aquecimento; as curtas usam as 7 primeiras palavras. Duas avaliações longas ficaram sem medida.
+> **Figura:** `docs/figuras/relatorio/ann_resumo.png`.
 
-## 4.1 O que se compara
+Esta seção responde quanto se perde ao usar a busca aproximada no lugar da exata e quanto se ganha em velocidade. Na **busca exata**, o vetor da consulta é comparado com os vetores dos 46.533 jogos, um a um. Na **busca aproximada** (ANN, *Approximate Nearest Neighbor*), um índice examina só uma parte deles: é mais rápida, mas pode deixar de fora alguns dos vizinhos verdadeiros.
 
-Depois que os jogos viram vetores, cada busca precisa encontrar os vetores mais próximos do vetor da consulta. A **busca exata** compara a consulta com os 46.533 jogos, um a um, e garante o resultado correto, mas o custo cresce na proporção do catálogo. A **busca aproximada** (ANN, *Approximate Nearest Neighbor*) usa um índice para examinar só uma parte dos vetores: reduz a latência e aceita a possibilidade de não devolver alguns dos vizinhos verdadeiros.
+## 4.1 O que se perde e o que se ganha
 
-A ANN não altera o modelo nem o que ele considera parecido; altera apenas a forma de procurar. Por isso, os resultados de qualidade das seções 3 e 5 usam a busca exata, e esta seção mede, à parte, quanto se perde e quanto se ganha com a aproximação. Usaram-se os vetores do modelo neural adotado (BGE-M3 ajustado, seção 3.4.2).
+Foram comparados três índices da biblioteca FAISS (DOUZE *et al.*, 2024), com os vetores do neural ajustado e 2.000 consultas da validação:
 
-## 4.2 Índices e medidas
+a) **HNSW:** liga cada jogo a vizinhos próximos e percorre esse grafo em direção à consulta (MALKOV; YASHUNIN, 2020);
 
-Foram avaliadas as estruturas apresentadas na disciplina, com a biblioteca FAISS 1.16:
+b) **IVF:** separa os jogos em grupos por *k-means* e procura só nos grupos mais próximos; e
 
-- **HNSW**: grafo em camadas; cada jogo liga-se a 16 vizinhos (padrão do Qdrant), e a busca percorre o grafo em direção à consulta. O parâmetro `efSearch` define quantos caminhos ficam abertos.
-- **IVF**: os vetores são agrupados por *k-means* em 256 grupos, e a busca examina só os `nprobe` grupos mais próximos da consulta.
-- **IVF-PQ**: o IVF com cada vetor comprimido em 64 *bytes* por *Product Quantization*, contra 4.096 *bytes* do vetor original.
-- **Qdrant HNSW**: o índice usado na demonstração, com a mesma configuração (`m` = 16, `ef_construct` = 100), consultado pela API HTTP.
+c) **IVF-PQ:** usa os mesmos grupos, com os vetores comprimidos para ocupar menos memória.
 
-As medidas seguem a disciplina:
+A Figura 7 usa duas medidas de acerto, que não devem ser confundidas. O **ANN Recall@100** compara o índice com a busca exata: que parte dos 100 jogos ele também devolve. O **Recall@100** compara com a resposta correta: se o jogo procurado está na lista.
 
-- **ANN Recall@K**: fração dos K jogos devolvidos pela busca exata que o índice também devolve. Mede a perda causada pela aproximação, não a relevância.
-- **Recall@100 de relevância**: se o jogo certo da avaliação continua entre os 100 primeiros. Mostra quanto da perda chega ao usuário.
-- **Latência por consulta** (mediana e percentil 95), em uma *thread*, só a busca no índice (o vetor da consulta já calculado).
-- **Tempo de construção e tamanho** do índice.
+**Figura 7** — Busca exata e índices aproximados: tempo mediano por consulta, parte da lista exata mantida e porcentagem das buscas que encontram o jogo correto
 
-Usou-se uma amostra fixa de 2.000 consultas da validação (semente 42), num Intel Xeon E5-2697A v4.
-
-## 4.3 Resultados
-
-**Tabela 13** — Busca exata contra aproximada (2.000 consultas da validação, modelo ajustado)
-
-| Índice | Parâmetro | ANN Recall@10 | ANN Recall@100 | Latência mediana | Latência p95 | Recall@100 de relevância | Tamanho |
-|---|---|---:|---:|---:|---:|---:|---:|
-| **Exata (FAISS Flat)** | — | 1,000 | 1,000 | **15,9 ms** | 16,7 ms | **0,623** | 191 MB |
-| HNSW | `efSearch` = 16 | 0,784 | 0,527 | 0,16 ms | 0,25 ms | 0,573 | 197 MB |
-| HNSW | `efSearch` = 64 | 0,912 | 0,834 | 0,40 ms | 0,57 ms | 0,618 | 197 MB |
-| **HNSW** | **`efSearch` = 128** | **0,942** | **0,927** | **0,69 ms** | 0,93 ms | **0,619** | 197 MB |
-| HNSW | `efSearch` = 512 | 0,966 | 0,988 | 2,22 ms | 2,95 ms | 0,623 | 197 MB |
-| IVF | `nprobe` = 16 | 0,819 | 0,781 | 0,92 ms | 1,21 ms | 0,580 | 192 MB |
-| IVF | `nprobe` = 64 | 0,944 | 0,943 | 3,99 ms | 4,56 ms | 0,615 | 192 MB |
-| IVF-PQ | `nprobe` = 64 | 0,449 | 0,498 | 0,71 ms | 0,77 ms | 0,550 | **5 MB** |
-| Qdrant, exata | — | 0,998 | 1,000 | 12,2 ms | 15,3 ms | 0,623 | — |
-| Qdrant HNSW | `hnsw_ef` = 128 | 0,983 | 0,991 | 8,0 ms | 9,6 ms | 0,623 | — |
-
-Fonte: elaborado pelos autores. Construção: HNSW 3,1 s, IVF 0,7 s, IVF-PQ 3,0 s (16 *threads*); coleção do Qdrant 22 s.
-
-**Figura 10** — ANN Recall@10 contra latência (escala logarítmica)
-
-![Recall contra latência.](../figuras/ann_recall_latencia.png)
+![Busca exata e aproximada.](../figuras/relatorio/ann_resumo.png)
 
 Fonte: elaborado pelos autores.
 
-## 4.4 Leitura
+O **HNSW** é a melhor escolha: cerca de 23 vezes mais rápido que a busca exata, encontra o jogo correto praticamente com a mesma frequência. Ele perde 7% da lista exata, mas os jogos perdidos raramente são o procurado. O IVF tem acerto parecido e é mais lento que o HNSW. O IVF-PQ reduz o índice de 191 MB para 5 MB, mas perde metade da lista e passa a errar mais. Os demais ajustes testados estão no Apêndice B.
 
-- **No tamanho deste catálogo, a busca exata já é rápida:** 16 ms por consulta numa *thread*, abaixo do que o usuário percebe.
-- **O HNSW é o melhor compromisso:** com `efSearch` = 128, fica 23 vezes mais rápido e devolve 93% do top 100 exato; o Recall@100 de relevância cai só de 0,623 para 0,619. Os vizinhos que ele perde raramente são o jogo certo.
-- **O IVF é dominado pelo HNSW:** para chegar a recall parecido, precisa de 4 ms.
-- **O PQ troca precisão por memória:** o índice fica 35 vezes menor, mas recupera só metade do top 100, e a relevância cai 0,073. Com 64 *bytes* para 1.024 dimensões, a compressão é forte demais para este uso.
-- **No Qdrant, a comunicação domina:** cerca de 6 ms por consulta vão para a ida e volta HTTP, por isso a busca exata (12 ms) e o HNSW (8 ms) ficam próximos. Na demonstração, isso some diante da vetorização da consulta na CPU.
+## 4.2 O usuário espera?
 
-**Resposta à pergunta 2:** substituir a busca exata pelo HNSW custa uma perda desprezível de relevância (0,004 de Recall@100) e reduz a latência de 16 ms para 0,7 ms. Neste catálogo, a aproximação é opcional. Ela se torna necessária quando o catálogo cresce: o custo da busca exata cresce na proporção do número de itens (cerca de 35 segundos por consulta, por extrapolação linear, para 100 milhões de itens), enquanto o do HNSW cresce bem mais devagar.
+Os tempos da Figura 7 contam só a procura entre os vetores. Antes dela, o modelo precisa transformar o texto da consulta em vetor. A Tabela 2 mostra o tempo somado das duas etapas, medido na demonstração.
 
-**Limitações:** latências medidas numa máquina com outros processos em execução; uma única configuração de construção por índice (`M` = 16, 256 grupos, 64 *bytes* no PQ); a extrapolação para catálogos maiores não foi medida.
+**Tabela 2** — Tempo total da busca neural na demonstração, da leitura do texto à lista de jogos, sem o tempo de rede
+
+| Consulta | Tempo mediano | 95% das buscas levam até | Buscas em até 100 ms |
+|---|---:|---:|---:|
+| Curta, com 7 palavras | 74 ms | 89 ms | 98% |
+| Avaliação inteira, com cerca de 33 palavras | 101 ms | 244 ms | 48% |
+
+Fonte: elaborado pelos autores. Foram medidas 100 consultas curtas e 98 avaliações inteiras.
+
+Uma busca curta, como as digitadas numa loja, cabe nos 100 ms adotados como referência na seção 1. Com textos longos, cerca de metade das buscas passa desse limite. O maior custo é transformar o texto em vetor, e não procurar entre os jogos.
+
+## 4.3 Resposta à segunda pergunta
+
+Trocar a busca exata pelo HNSW reduz a procura de 15,9 ms para 0,7 ms, com **perda desprezível de relevância**: o jogo correto deixa de ser encontrado em 4 de cada 1.000 buscas. Com 46.533 jogos, a busca exata ainda seria viável. Como seu custo cresce na proporção do catálogo, a aproximação se torna necessária com milhões de itens.
+
+# Apêndice B – Resultados completos da busca aproximada
+
+**Tabela 8** — Busca exata e aproximada em 2.000 consultas da validação, com o neural ajustado
+
+| Índice e parâmetro | ANN Recall@10 | ANN Recall@100 | Latência mediana (ms) | Latência p95 (ms) | Recall@100 | Tamanho (MB) |
+|---|---:|---:|---:|---:|---:|---:|
+| Exata (FAISS Flat) | 1,000 | 1,000 | 15,9 | 16,7 | 0,623 | 191 |
+| HNSW, efSearch = 16 | 0,784 | 0,527 | 0,16 | 0,25 | 0,573 | 197 |
+| HNSW, efSearch = 64 | 0,912 | 0,834 | 0,40 | 0,57 | 0,618 | 197 |
+| HNSW, efSearch = 128 | 0,942 | 0,927 | 0,69 | 0,93 | 0,619 | 197 |
+| HNSW, efSearch = 512 | 0,966 | 0,988 | 2,22 | 2,95 | 0,623 | 197 |
+| IVF, nprobe = 16 | 0,819 | 0,781 | 0,92 | 1,21 | 0,580 | 192 |
+| IVF, nprobe = 64 | 0,944 | 0,943 | 3,99 | 4,56 | 0,615 | 192 |
+| IVF-PQ, nprobe = 64 | 0,449 | 0,498 | 0,71 | 0,77 | 0,550 | 5 |
+| Qdrant, exata | 0,998 | 1,000 | 12,2 | 15,3 | 0,623 | – |
+| Qdrant HNSW, hnsw_ef = 128 | 0,983 | 0,991 | 8,0 | 9,6 | 0,623 | – |
+
+Fonte: elaborado pelos autores. Construção: HNSW 3,1 s, IVF 0,7 s, IVF-PQ 3,0 s (16 threads); coleção do Qdrant 22 s. O Qdrant é o índice usado na demonstração, e seus tempos incluem a comunicação com o serviço. Na Figura 7: HNSW com efSearch = 128 e IVF e IVF-PQ com nprobe = 64.
