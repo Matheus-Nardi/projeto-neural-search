@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+
+{% block conteudo %}
+<style>
+  .exp-nota { color: #565959; font-size: 13.5px; line-height: 1.5; margin: 6px 0 0; }
+  .exp-adendo { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; vertical-align: 1px; }
+  .exp-adendo-reviews { background: #fdf1e3; color: #945608; }
+  .exp-adendo-popularidade { background: #f4eccf; color: #7a5a00; }
+  .exp-dif-pos { color: #12734f; font-weight: 700; } .exp-dif-neg { color: #b3261e; font-weight: 700; } .exp-dif-neutro { color: #565959; }
+  .exp-ic { display: block; color: #8a8f91; font-size: 11.5px; }
+  .exp-barra { position: relative; height: 22px; background: #f2f4f5; border-radius: 6px; }
+  .exp-barra span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; }
+  .exp-barra i { position: absolute; top: -3px; bottom: -3px; border-left: 2px dashed #d95926; }
+  .exp-barra b { position: absolute; right: 8px; top: 2px; font-size: 13px; }
+  .exp-base { display: block; color: #8a8f91; font-size: 11.5px; }
+  .metricas-tabela tr.exp-principal td:first-child { font-weight: 800; }
+  .exp-traj-nome { font-size: 13px; font-weight: 800; fill: #0f1111; }
+  .exp-traj-muda { font-size: 11.5px; fill: #565959; }
+  .exp-traj-valor { font-size: 12.5px; font-weight: 800; fill: #0f1111; }
+  .exp-traj-ndcg { font-size: 11px; fill: #565959; }
+  .exp-traj-tick { font-size: 11px; fill: #8a8f91; }
+  .exp-grade { width: 100%; border-collapse: separate; border-spacing: 4px; font-size: 13.5px; }
+  .exp-grade th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #565959; padding: 6px; text-align: center; }
+  .exp-grade th.exp-linha { text-align: left; text-transform: none; font-size: 13.5px; color: #0f1111; letter-spacing: 0; }
+  .exp-grade td { border-radius: 10px; padding: 9px 8px; text-align: center; color: #0f1111; }
+  .exp-grade td strong { display: block; font-size: 15px; }
+  .exp-grade td small { color: #3c4043; font-size: 11.5px; }
+  .exp-grade td.exp-sozinho { background: #f4f5f6; }
+  .exp-palavras { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+  .exp-palavras ol { margin: 6px 0 0; padding-left: 22px; columns: 2; column-gap: 18px; font-size: 13.5px; line-height: 1.7; }
+  .exp-palavras h3 { margin: 0; font-size: 15px; }
+  .exp-ganho { display: flex; gap: 14px; flex-wrap: wrap; margin: 4px 0 16px; }
+  .exp-ganho div { background: #f7f8f9; border-radius: 12px; padding: 10px 16px; }
+  .exp-ganho strong { font-size: 22px; display: block; }
+  @media (max-width: 700px) { .metricas-pergunta { font-size: 26px; } .exp-palavras ol { columns: 1; } }
+</style>
+
+<section class="metricas-topo" aria-labelledby="exp-pergunta">
+  <div class="metricas-topo-cabecalho">
+    <div class="metricas-etiquetas">
+      <span class="selo-validacao">Validação e teste</span>
+      <span class="selo-escopo">Teste avaliado uma única vez{% if dados.teste and dados.teste.quando %} ({{ dados.teste.quando }}){% endif %}</span>
+    </div>
+    <h1 id="exp-pergunta" class="metricas-pergunta">O que o ajuste fino, os híbridos e o reranker acrescentam?</h1>
+    <p class="metricas-experimento">
+      {% if dados.disponivel %}{{ dados.n_rodadas }} variações{% else %}Variações{% endif %} medidas nas
+      <strong>14.595 consultas de validação</strong>, com os parâmetros escolhidos na metade
+      mais antiga. "Novos" são jogos sem nenhuma review no treino (37% da validação e 52% do teste).
+      Cada variação é comparada com a base de onde saiu (BM25, BGE-M3 base ou F2).
+    </p>
+  </div>
+</section>
+
+{% if not dados.disponivel %}
+<section class="metricas-cartao"><p>Os resultados das variações ainda não foram gerados (<code>python -m src.avaliacao.variacoes</code>).</p></section>
+{% else %}
+
+{% if dados.teste %}
+<section class="metricas-cartao" aria-labelledby="exp-teste">
+  <h2 id="exp-teste" class="metricas-h2">Resultado final no teste ({{ dados.teste.n }} consultas, avaliado uma única vez)</h2>
+  <p class="metricas-sub">Barra = Recall@100: em quantas buscas o jogo certo apareceu entre os 100 primeiros. A linha tracejada é o BM25 ({{ dados.teste.bm25 }}), o baseline.
+    Todas as diferenças para o BM25 são estatisticamente significativas (bootstrap pareado, IC 95%).</p>
+  <div class="tabela-rolagem">
+    <table class="metricas-tabela metricas-tabela-compacta">
+      <thead><tr><th>Método</th><th style="width:38%">Recall@100</th><th class="num">NDCG@10</th><th class="num">Jogos novos</th><th class="num">Conhecidos</th></tr></thead>
+      <tbody>
+      {% for l in dados.teste.linhas %}
+      <tr class="{% if l.principal %}exp-principal linha-principal{% endif %}"><td>{{ l.rotulo }}</td>
+        <td><div class="exp-barra"><span style="width:{{ l.pct }}%;background:{{ l.cor }}"></span>{% if dados.teste.bm25_pct %}<i style="left:{{ dados.teste.bm25_pct }}%"></i>{% endif %}<b>{{ l.r100 }}</b></div></td>
+        <td class="num">{{ l.ndcg }}</td><td class="num">{{ l.novo }}</td><td class="num">{{ l.conhecido }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="exp-nota">À direita da linha tracejada, o método acha o jogo certo mais vezes que o BM25. A busca neural só passa dela depois do ajuste ao domínio.
+    O restante da página usa a validação, onde as variações foram comparadas e escolhidas.</p>
+</section>
+{% endif %}
+
+{% if dados.trajetoria %}
+{% set t = dados.trajetoria %}
+<section class="metricas-cartao" aria-labelledby="exp-traj">
+  <h2 id="exp-traj" class="metricas-h2">Do BGE-M3 base à F2: cada rodada muda uma coisa</h2>
+  <p class="metricas-sub">Barra = Recall@100 (jogo certo entre os 100 primeiros); faixa fina = NDCG@10. A linha tracejada é o BM25 ({{ t.bm25 }}).</p>
+  <svg class="grafico-svg" viewBox="0 0 {{ t.largura }} {{ t.altura }}" role="img" aria-label="Recall@100 de cada rodada do ajuste fino">
+    {% for tk in t.ticks %}
+    <line x1="{{ tk.x }}" y1="10" x2="{{ tk.x }}" y2="{{ t.y_eixo - 8 }}" class="svg-grade" />
+    <text x="{{ tk.x }}" y="{{ t.y_eixo + 6 }}" text-anchor="middle" class="exp-traj-tick">{{ tk.rotulo }}</text>
+    {% endfor %}
+    {% if t.bm25_x %}
+    <line x1="{{ t.bm25_x }}" y1="10" x2="{{ t.bm25_x }}" y2="{{ t.y_eixo - 8 }}" stroke="#d95926" stroke-width="2" stroke-dasharray="5 4" />
+    <text x="{{ t.bm25_x + 4 }}" y="16" class="exp-traj-ndcg" fill="#d95926">BM25</text>
+    {% endif %}
+    {% for b in t.barras %}
+    <text x="0" y="{{ b.y + 14 }}" class="exp-traj-nome">{{ b.nome }}</text>
+    <text x="0" y="{{ b.y + 30 }}" class="exp-traj-muda">{{ b.muda }}</text>
+    <rect x="{{ t.x0 }}" y="{{ b.y + 4 }}" width="{{ b.w }}" height="20" rx="4" fill="{% if b.final %}#199e70{% elif b.base %}#aab7c4{% else %}#7cc7a8{% endif %}"><title>{{ b.nome }}: Recall@100 {{ b.r100 }}</title></rect>
+    <rect x="{{ t.x0 }}" y="{{ b.y + 27 }}" width="{{ b.wn }}" height="5" rx="2" fill="#0f5c43" opacity=".55"><title>{{ b.nome }}: NDCG@10 {{ b.ndcg }}</title></rect>
+    <text x="{{ t.x0 + b.w + 6 }}" y="{{ b.y + 19 }}" class="exp-traj-valor">{{ b.r100 }}</text>
+    <text x="{{ t.x0 + b.wn + 6 }}" y="{{ b.y + 34 }}" class="exp-traj-ndcg">{{ b.ndcg }}</text>
+    {% endfor %}
+  </svg>
+  {% if t.sem_ganho %}<p class="exp-nota">Testadas e descartadas (pioraram): {{ t.sem_ganho | join("; ") }}.</p>{% endif %}
+</section>
+{% endif %}
+
+<section class="metricas-cartao" aria-labelledby="exp-tabela">
+  <h2 id="exp-tabela" class="metricas-h2">Todos os métodos e variações</h2>
+  <p class="metricas-sub">Em negrito, as linhas principais. A última coluna compara cada linha com a base de onde ela saiu (diferença de Recall@100; menos de 0,005 conta como empate).
+    Variações marcadas usam informação extra:
+    <span class="exp-adendo exp-adendo-reviews">reviews</span> até 10 reviews do treino por jogo (jogos novos não têm);
+    <span class="exp-adendo exp-adendo-popularidade">popularidade</span> reviews recentes do treino (jogos novos ficam com zero).</p>
+  <div class="tabela-rolagem">
+    <table class="metricas-tabela metricas-tabela-compacta">
+      <thead><tr><th>Método</th><th class="num">Recall@100</th><th class="num">NDCG@10</th><th class="num">Novos</th>
+        <th class="num">Conhecidos</th><th class="num">Projeção no teste</th><th class="num">A mudança ajudou?</th></tr></thead>
+      <tbody>
+      {% for g in dados.grupos %}
+        <tr class="inicio-grupo"><th colspan="7" scope="colgroup">{{ g.titulo }}</th></tr>
+        {% for l in g.linhas %}
+        <tr class="{% if l.tipo == 'principal' %}exp-principal linha-principal{% endif %}">
+          <td>{{ l.rotulo }}{% if l.tipo in ('reviews', 'popularidade') %}<span class="exp-adendo exp-adendo-{{ l.tipo }}">{{ l.tipo }}</span>{% endif %}</td>
+          <td class="num">{{ l.r100 }}</td><td class="num">{{ l.ndcg }}</td><td class="num">{{ l.novo }}</td>
+          <td class="num">{{ l.conhecido }}</td><td class="num">{{ l.proj }}</td>
+          <td class="num">{% if l.base %}<span class="exp-dif-{{ l.classe }}">{{ l.veredito }} ({{ l.dif }})</span><span class="exp-base">sobre {{ l.base }}</span>{% elif l.id == 'B1' %}<span class="exp-dif-neutro">referência</span>{% else %}<span class="exp-dif-neutro">—</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="exp-nota">Recall@100 de jogos novos e conhecidos. A projeção repesa os dois para os 52% de jogos novos do teste: é expectativa, não resultado.</p>
+</section>
+
+{% if dados.grade %}
+<section class="metricas-cartao" aria-labelledby="exp-grade">
+  <h2 id="exp-grade" class="metricas-h2">Híbridos: cada BM25 combinado com cada modelo neural</h2>
+  <p class="metricas-sub">Reciprocal Rank Fusion (soma de 1/(c + posição) das duas listas); <code>c</code> e o peso do BM25 escolhidos na metade
+    antiga da validação. Cor mais forte = Recall@100 maior; abaixo, NDCG@10 e Recall@100 dos jogos novos.</p>
+  <div class="tabela-rolagem">
+    <table class="exp-grade">
+      <thead><tr><th></th>{% for c in dados.grade.colunas %}<th>+ {{ c }}</th>{% endfor %}<th>neural sozinho</th></tr></thead>
+      <tbody>
+      {% for l in dados.grade.linhas %}
+      <tr><th class="exp-linha" scope="row">{{ l.rotulo }}</th>
+        {% for c in l.celulas %}
+          {% if c.vazio %}<td>—</td>{% else %}
+          <td style="background: color-mix(in srgb, #199e70 {{ c.pct }}%, #fff)"><strong>{{ c.r100 }}</strong><small>NDCG {{ c.ndcg }} · novos {{ c.novo }}</small></td>
+          {% endif %}
+        {% endfor %}
+        {% if l.sozinho.vazio %}<td class="exp-sozinho">—</td>{% else %}
+        <td class="exp-sozinho"><strong>{{ l.sozinho.r100 }}</strong><small>NDCG {{ l.sozinho.ndcg }} · novos {{ l.sozinho.novo }}</small></td>{% endif %}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="exp-nota">Com o modelo base, o BM25 carrega o híbrido. Com o modelo ajustado, ele quase não acrescenta: o ajuste já aprendeu o que o casamento de palavras trazia.</p>
+</section>
+{% endif %}
+
+{% if dados.ann %}
+<section class="metricas-cartao" aria-labelledby="exp-ann">
+  <h2 id="exp-ann" class="metricas-h2">Busca exata × aproximada (ANN): quanto se perde e quanto se ganha</h2>
+  <p class="metricas-sub">Mesmos vetores do BGE-M3 ajustado; muda só o jeito de procurar os vizinhos mais próximos. 2.000 consultas da validação, 1 thread.
+    ANN Recall = quanto do top K da busca exata o índice também devolve; "jogo certo" = Recall@100 de relevância.</p>
+  <div class="tabela-rolagem">
+    <table class="metricas-tabela metricas-tabela-compacta">
+      <thead><tr><th>Índice</th><th class="num">ANN Recall@10</th><th class="num">ANN Recall@100</th><th class="num">Latência (mediana)</th>
+        <th class="num">Mais rápido que a exata</th><th class="num">Jogo certo no top 100</th><th class="num">Tamanho</th></tr></thead>
+      <tbody>
+      {% for l in dados.ann.linhas %}
+      <tr class="{% if l.destaque or l.exata %}exp-principal linha-principal{% endif %}"><td>{{ l.rotulo }}</td><td class="num">{{ l.ann10 }}</td><td class="num">{{ l.ann100 }}</td>
+        <td class="num">{{ l.p50 }} ms</td><td class="num">{{ l.vezes }}</td><td class="num">{{ l.rel }}</td><td class="num">{{ l.tam }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="exp-nota">Com 46 mil jogos a busca exata já é rápida; o HNSW fica cerca de 23 vezes mais rápido perdendo quase nada do jogo certo. A aproximação vira necessária quando o catálogo chega a milhões de itens. No Qdrant, a ida e volta HTTP pesa mais que o índice.</p>
+</section>
+{% endif %}
+
+{% if dados.pesos %}
+<section class="metricas-cartao" aria-labelledby="exp-pesos">
+  <h2 id="exp-pesos" class="metricas-h2">O "ajuste fino" do BM25: um peso por palavra</h2>
+  <p class="metricas-sub">Treinado nos mesmos pares review → jogo da F2 (época {{ dados.pesos.epoca }}). Palavras presentes em 100 ou mais jogos.</p>
+  {% if dados.ganho_ajuste %}
+  <div class="exp-ganho">
+    <div><span>Ganho do ajuste no BM25</span><strong>{{ dados.ganho_ajuste.bm25 }}</strong><small>Recall@100</small></div>
+    <div><span>Ganho do ajuste no BGE-M3</span><strong>{{ dados.ganho_ajuste.neural }}</strong><small>Recall@100</small></div>
+  </div>
+  {% endif %}
+  <div class="exp-palavras">
+    <div><h3>Mais peso</h3><ol>{% for p in dados.pesos.sobem %}<li><strong>{{ p.palavra }}</strong> {{ p.fator }}</li>{% endfor %}</ol></div>
+    <div><h3>Menos peso</h3><ol>{% for p in dados.pesos.caem %}<li><strong>{{ p.palavra }}</strong> {{ p.fator }}</li>{% endfor %}</ol></div>
+  </div>
+  <p class="exp-nota">Reponderar palavras é tudo o que um método léxico consegue aprender: ele não liga "farming" a "harvest". O resto do ganho do BGE-M3 vem de entender o significado.</p>
+</section>
+{% endif %}
+
+{% if dados.reranker %}
+<section class="metricas-cartao" aria-labelledby="exp-rr">
+  <h2 id="exp-rr" class="metricas-h2">Reranker (bge-reranker-v2-m3) sobre o top 100 de cada método</h2>
+  <p class="metricas-sub">NDCG@10 numa amostra fixa de 2.000 consultas de validação. O reranker só reordena os 100 candidatos: o Recall@100 não muda.
+    Verde/vermelho = diferença pareada contra o mesmo método sem reranker (IC 95% acima/abaixo de zero).</p>
+  <div class="tabela-rolagem">
+    <table class="metricas-tabela metricas-tabela-compacta">
+      <thead><tr><th>1ª etapa</th><th class="num">Recall@100</th><th class="num">Sem reranker</th><th class="num">Genérico (metadados)</th>
+        <th class="num">Genérico (com reviews)</th><th class="num">Ajustado</th><th class="num">Ajustado + ordem original</th></tr></thead>
+      <tbody>
+      {% for l in dados.reranker.linhas %}
+      <tr><td>{{ l.rotulo }}</td><td class="num">{{ l.r100 }}</td><td class="num">{{ l.sem }}</td>
+        {% for v in ('meta', 'reviews', 'ft_meta', 'fusao') %}<td class="num"><span class="exp-dif-{{ l.cel[v][1] or 'neutro' }}">{{ l.cel[v][0] }}</span></td>{% endfor %}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="exp-nota">O genérico foi treinado com perguntas de busca, não com reviews: só ajuda o modelo base. O ajustado ajuda muito os métodos fracos,
+    mas sozinho piora o BGE-M3 ajustado; combinado com a ordem original (peso escolhido na metade antiga da amostra), melhora-o em cerca de 0,015,
+    um ganho que fica para um teste A/B, porque não estava na lista fixada antes do teste.
+    {% if not dados.reranker.ft_pronto %}O ajustado ainda está em treino.{% endif %}</p>
+</section>
+{% endif %}
+
+{% endif %}
+{% endblock %}

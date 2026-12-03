@@ -361,3 +361,53 @@ Fonte: `docs/notas/tuning_*.csv`, `artefatos/` e código em `src/busca/`.
 ## Busca com a opção "com reviews" na loja (29/11/2026)
 
 - **Vi** que, em "fun farming game to play with friends" (BM25), ligar as reviews leva *Farming Simulator 19 Platinum Edition (PS4)*, sem avaliações no treino, de #7 para #1. A explicação provável é a normalização por tamanho do BM25: o texto dele não muda, enquanto concorrentes com reviews ficam mais longos. → **Precisamos decidir** como explicar o cold-start: na média da validação os jogos novos caem com reviews, mas em consultas individuais podem subir. Subir ou cair numa busca livre não indica melhora, pois não há gabarito (seções 6 e 7).
+
+## 2026-12-01 — Até onde os outros métodos melhoram? (Italo, só validação, 14.595 consultas)
+
+Scripts exploratórios na CPU, fora do repositório; nenhum resultado oficial foi alterado e o teste não foi lido. As referências oficiais foram reproduzidas (BM25 0,381 / 0,132; BM25 com 10 reviews 0,449 / 0,166). Escolhas pela metade A (Recall@100); números abaixo na validação inteira (Recall@100 / NDCG@10).
+
+- Vi que o BM25 com **todas** as 849.526 reviews elegíveis do treino (`k1` = 8, `b` = 0,8, na borda da grade de `b`) chega a **0,489 / 0,196**, e com um peso de popularidade dos últimos 90 dias do treino, `score × (1 + 0,4·ln(1 + n))`, a **0,519 / 0,240** (0,4 também é borda da grade). A F2 tem 0,629 / 0,290. Contra o BM25 com todas as reviews (sem popularidade), a F2 ganha +0,141 de Recall@100, IC pareado [0,134; 0,147].
+  → **Precisamos decidir** se esse BM25 reforçado entra como baseline: a F2 aprendeu com 302 mil reviews, e o BM25 oficial com reviews vê só 180 mil, cortadas. *(seções 3, 5, 7)*
+- Vi que, nos jogos **conhecidos**, o BM25 com todas as reviews e popularidade chega perto da F2 (0,633 × 0,632), mas só ele usava popularidade. Com popularidade nos dois (I03), 0,629 × **0,715**; nos **novos**, o BM25 perde por muito.
+  → *(corrigido no mesmo dia)* Não há empate: o ganho neural existe nos conhecidos e é maior nos novos, 52% das consultas de teste. *(seções 5, 6, 8)*
+- Vi que o BM25 pode ser "ajustado" aprendendo um peso por palavra nos mesmos pares da F (só metadados): **0,381 → 0,405**. Os pesos que mais caem são palavras de opinião ("really", "great", "good"); os que mais sobem, palavras de conteúdo e plataforma ("world", "battle", "multiplayer", "playstation").
+  → Parte do ajuste é aprender quais palavras da review importam, mas isso recupera só uma fração do ganho. *(seção 6)*
+- Vi que a popularidade dos últimos 30 dias do treino tem Recall@100 de **0,170**, contra 0,060 da popularidade total.
+  → **Precisamos decidir** se a janela recente vira o baseline de popularidade. O efeito deve cair no teste, que começa 11 meses após o fim do treino. *(seções 3, 7)*
+- Vi que RRF de F2 + BM25 com todas as reviews dá 0,635 / 0,298, e F2 + F2 sobre o catálogo com reviews + BM25, 0,641 / 0,303 (F2 sozinha 0,629 / 0,290; IC pareado não calculado). O teto da união F2 + BM25 no top 100 é 0,666.
+  → Ganho pequeno; a fusão segue fora do escopo até a dupla decidir. *(seções 3, 6)*
+- Vi que o BGE-M3 **base** quase não ganha com reviews no texto (0,300 → 0,299; jogos novos 0,294 → 0,177).
+  → Sem ajuste, acrescentar reviews não resolve. *(seções 5, 6)*
+
+## 2026-12-01 — I03: 56 rodadas de comparação (Italo, só validação)
+
+Detalhes em `notas/I03.md` e `notas/I03-rodadas.md`; código em `src/avaliacao/variacoes.py`. Substitui os números exploratórios da entrada anterior onde divergirem (grade maior).
+
+- Vi que o melhor léxico (BM25 com todas as reviews, peso por palavra aprendido e popularidade recente) chega a 0,532 / 0,240 e a F2, só com metadados, tem 0,629 / 0,289.
+  → A busca neural **ajustada** vence mesmo os léxicos reforçados; a **base** perde. *(seções 5, 8)*
+- Vi que a popularidade recente leva a F2 a 0,667 / 0,327, mas tira 0,039 de Recall@100 dos jogos novos e encolhe a cobertura.
+  → **Precisamos decidir** (dupla) quais rodadas vão ao teste. Sugestão: P0, P1, T0, B1, B6, B11, B16, N0, F2, N6 e N8, fixadas antes de ler o teste. *(seções 5, 7)*
+
+## 2026-12-01 — Similaridade semântica e o "jogo vazio" (Italo, só validação)
+
+- Vi que, nas consultas que **não** dividem nenhuma palavra de conteúdo com os metadados do jogo certo (1.625), o Recall@100 é 0,000 no BM25, 0,017 no BGE-M3 base e 0,219 na F2; dividindo só palavras comuns (6.583), 0,081 / 0,101 / 0,447; com 3 ou mais raras (1.245), 0,976 / 0,871 / 0,990 (`artefatos/variacoes/sem_termos/fatias.csv`).
+  → O ganho da F2 se concentra onde falta o termo exato. O base não entrega isso: aproxima textos de sentido parecido, e review e descrição são textos de tipos diferentes. *(seções 5, 6)*
+- Vi que o jogo `B00GQFXGDG`, **sem título, features nem descrição**, aparece em 1º lugar em **30,9%** das consultas na F2 (29,6% na F; 28,0% na T6; 1,3% na A; 0,1% no base). Com reviews no texto, quem faz esse papel é um item chamado "Game" (24,8% na N5; 10,9% na N8). É o problema de *hubness*: um vetor genérico fica perto de todas as reviews vagas.
+  → Tirar os 3 itens sem título da lista não muda o Recall@100 (nenhum é resposta na validação) e leva o NDCG@10 da F2 de 0,289 para 0,294 (calculado sobre o top 100 gravado, sem repor a 101ª posição). **Precisamos decidir** uma regra igual para todos os métodos (ex.: não indexar item sem texto) e se corrigimos o "Game"; na demo o efeito é visível. *(seções 3, 6, 7)*
+
+## 2026-12-01 — Busca sem os termos exatos (Italo, 3.000 consultas da validação, `notas/I03b.md`)
+
+- Vi que, apagando da review toda palavra que ela divide com os metadados do jogo certo, a F2 vai de 0,623 a 0,335, o BM25 com todas as reviews de 0,484 a 0,164 e o BGE-M3 base de 0,294 a 0,054; apagar a mesma quantidade de outras palavras quase não muda nada.
+  → A vantagem da F2 sobre o BM25 cresce sem o termo exato (+0,139 → +0,171), mas a F2 também depende dele. *(seções 6, 7)*
+
+## 2026-12-02 — Grade de híbridos, reranker, ANN e teste (Italo)
+
+- Vi que juntar cada BM25 (oficial, com reviews, ajustado, ajustado + reviews) com cada modelo neural ajuda muito o BGE-M3 sem ajuste (0,300 → até 0,458) e quase nada o ajustado (0,629 → no máximo 0,633).
+  → O ajuste fino já absorveu o que o casamento de palavras trazia; o híbrido não é o método recomendado. *(seções 5, 6)*
+- Vi que o reranker bge-reranker-v2-m3 sem treino derruba o NDCG@10 da F2 (0,304 → 0,163) e, com reviews no texto do jogo, zera os jogos novos (0,269 → 0,069); ajustado com os nossos pares, chega a 0,272 e piora antes de alcançar a F2.
+  → Treino interrompido pela regra D6; o reranker não entra no teste (D7). Combinado com a ordem da F2 (30%), dá +0,015 [+0,008; +0,021] na validação: vira a proposta de teste A/B. *(seções 3, 6, 7)*
+- Vi que a busca exata da F2 leva 16 ms por consulta numa thread e o HNSW 0,7 ms, com Recall@100 real 0,619 contra 0,623; o PQ ocupa 35× menos memória e perde 0,073.
+  → Pergunta 2: neste tamanho a exata já basta; o HNSW é a escolha quando o catálogo crescer. *(seção 4)*
+- Vi que, no teste (12.085 consultas, rodado uma vez), a F2 tem 0,620 / 0,287 contra 0,396 / 0,140 do BM25, e o BGE-M3 sem ajuste 0,329 / 0,134; nos jogos novos, a F2 chega a 0,633.
+  → Pergunta 1: a busca neural vence só depois do ajuste ao domínio. A validação previu bem o teste (0,629 → 0,620). *(seções 5, 7, 8)*
+

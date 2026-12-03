@@ -1,11 +1,14 @@
-# Dependências neurais (NÃO instaladas por padrão neste ambiente por limite de disco)
+# Dependências neurais (fine-tuning, busca neural, reranker, ANN). Versões usadas em 02/12/2026.
 #
-# IMPORTANTE: ao instalar em máquinas sem GPU ou em imagens Docker (T12),
-# instale primeiro o PyTorch apenas para CPU para evitar baixar pacotes CUDA (~2+ GB):
-#
+# Em máquinas sem GPU ou em imagens Docker (T12), instale primeiro o PyTorch só para CPU
+# (evita baixar ~2 GB de CUDA):
 #   uv pip install --index-url https://download.pytorch.org/whl/cpu torch
 #   uv pip install -r requirements-neural.txt
-#
-# Em máquinas com GPU (ex.: geração de embeddings), use a instalação padrão do PyTorch.
+# Com GPU (treino, vetorização), use a instalação padrão do PyTorch.
 
-sentence-transformers
+torch>=2.15
+transformers>=5.24
+sentence-transformers>=6.3
+qdrant-client>=1.20
+faiss-cpu>=1.16
+matplotlib>=3.11

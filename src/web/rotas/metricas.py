@@ -57,7 +57,15 @@ METRICAS_LISTA: tuple[tuple[str, int, str, str], ...] = (
     ("diversidade", 100, "Diversidade@100", ""),
 )
 
-METODOS_COMPARADOS: tuple[str, ...] = ("bm25", "tfidf", "bge")
+METODOS_COMPARADOS: tuple[str, ...] = ("bm25", "tfidf", "bge", "bge_ft2")
+# Métodos que só aparecem quando há dados (sem "aguardando"): o ajustado entrou depois do desenho da página.
+METODOS_OPCIONAIS: frozenset[str] = frozenset({"bge_ft2"})
+
+
+def _metodos_exibidos(celulas_seg: dict[str, dict[tuple[str, int], dict[str, Any]]]) -> tuple[str, ...]:
+    def tem(m: str) -> bool:
+        return any(c.get("sem") is not None or c.get("com") is not None for c in celulas_seg.get(m, {}).values())
+    return tuple(m for m in METODOS_COMPARADOS if m not in METODOS_OPCIONAIS or tem(m))
 METODO_REFERENCIA = "popularidade"
 
 # Nos gráficos a cor indica a versão do texto; o método é identificado no eixo
@@ -67,7 +75,8 @@ COR_COM_REVIEWS = "#e47911"
 INFO_METODO: dict[str, dict[str, str]] = {
     "bm25": {"rotulo": "BM25", "tipo": "Léxico", "cor": "#d95926", "cor_clara": "#f5cbb8"},
     "tfidf": {"rotulo": "TF-IDF", "tipo": "Léxico", "cor": "#3987e5", "cor_clara": "#c2dcf8"},
-    "bge": {"rotulo": "BGE-M3", "tipo": "Neural denso", "cor": "#199e70", "cor_clara": "#b5e6d4"},
+    "bge": {"rotulo": "BGE-M3 base", "tipo": "Neural denso, sem ajuste", "cor": "#7a8a99", "cor_clara": "#d5dde4"},
+    "bge_ft2": {"rotulo": "BGE-M3 ajustado", "tipo": "Neural denso, ajustado (F2)", "cor": "#199e70", "cor_clara": "#b5e6d4"},
     "popularidade": {
         "rotulo": "Popularidade",
         "tipo": "Baseline sem texto",
@@ -285,6 +294,10 @@ def carregar_dados_metricas(dir_artefatos: Path | None = None) -> dict[str, Any]
 
     resumo = _ler_resumo_seguro(dir_rev / "resumo.json")
     df_comp_bruto = _ler_parquet_seguro(dir_rev / "comparacao.parquet")
+    # neural (bge, bge_ft2): mesmo formato, gerado por src.avaliacao.comparacao_neural
+    df_neural = _ler_parquet_seguro(dir_rev / "comparacao_neural.parquet")
+    if df_neural is not None and not df_neural.empty:
+        df_comp_bruto = df_neural if df_comp_bruto is None else pd.concat([df_comp_bruto, df_neural], ignore_index=True)
     # Se resumo existir com split != val (já descartado acima), verifica o arquivo bruto:
     resumo_outro_split = False
     caminho_resumo = dir_rev / "resumo.json"
@@ -763,12 +776,13 @@ def _montar_grafico_svg(
     ]
 
     grupos: list[dict[str, Any]] = []
-    n_grupos = len(METODOS_COMPARADOS)
+    exibidos = _metodos_exibidos(celulas_seg)
+    n_grupos = len(exibidos)
     slot_w = plot_w / n_grupos
     bar_w = 42.0
     gap = 10.0
 
-    for idx, metodo in enumerate(METODOS_COMPARADOS):
+    for idx, metodo in enumerate(exibidos):
         info = INFO_METODO[metodo]
         cel = celulas_seg.get(metodo, {}).get((metrica, k), {})
         sem_v = cel.get("sem")
@@ -878,7 +892,7 @@ def _montar_linhas_tabela(
 ) -> list[dict[str, Any]]:
     """Monta os blocos de linhas da tabela lado a lado para o segmento ativo."""
     blocos: list[dict[str, Any]] = []
-    for metodo in (*METODOS_COMPARADOS, METODO_REFERENCIA):
+    for metodo in (*_metodos_exibidos(celulas_seg), METODO_REFERENCIA):
         cel_m = celulas_seg.get(metodo, {})
         eh_ref = metodo == METODO_REFERENCIA
         tem_algum_valor = any(

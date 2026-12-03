@@ -138,6 +138,7 @@ def links_navegacao(request: Request) -> list[dict[str, str]]:
     opcionais = (
         ("Comparar", "/comparar"),
         ("Métricas", "/metricas"),
+        ("Experimentos", "/experimentos"),
         ("ANN", "/ann"),
     )
     for titulo, prefixo in opcionais:

@@ -110,18 +110,25 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 - **Feito (27/11):** T08, parte 1: página `/metricas` comparando sem e com reviews (validação). **Falta:** `/comparar` e a revisão da dupla nas duas telas.
 - **Feito (29/11):** `/metricas` redesenhada (cards, gráficos com cor por versão do texto e aviso de *cold-start*) e barra de score removida dos cards.
 - **Feito (29/11):** T17, opção "Sem reviews | Com reviews" em `/buscar`, com subiu, caiu e entrou. O índice com reviews é montado no primeiro uso; para montar na subida, `PROJETO_REVIEWS_NA_SUBIDA=1`.
-- **Aguardando (29/11):** embeddings do Italo (em geração).
+- **Feito (30/11–02/12):** embeddings do Italo (BGE-M3 base, F2 e F2_rev, sem e com reviews; validação e teste) em `artefatos/vetores/`.
 - **A decidir:** montar o índice com reviews sempre na subida; recolher o IC e as métricas secundárias na tela; unificar cores e formato pt-BR.
 - **Decidido (01/12):** relatório enxuto (cerca de 14 páginas de texto, foco em figuras e diagramas), revisado **seção por seção no próprio Google Docs**; figuras e diagramas são inseridos à mão por Matheus.
 - **Feito (01/12):** seções 1 e 2 enxutas aplicadas no Google Docs (faltam as figuras e a atualização do sumário). **Próximo:** seção 3.
 - **Feito (01/12):** seção 3 enxuta aplicada no Google Docs, com capturas novas da demo; neural, híbrido e Figuras 3 a 6 a inserir. **Decidido (01/12, Matheus):** não medir ANN com modelo substituto (MiniLM) nem dados que não representem o cenário real; a seção 4 espera os vetores do BGE-M3.
 - **Feito (01/12):** seção 7 aplicada no Google Docs; Figura 7 a inserir. **Próximo:** seção 5.
 - **Respondido pela professora (01/12):** na atividade, o teste A/B é "uma comparação entre algoritmos/métricas para verificar a relevância e grau de certeza do seu resultado". A 7.3 passou a ser a comparação pareada entre alternativas, com IC de 95%.
+- **Feito (02/12):** I03 com 83 rodadas na validação (`docs/notas/I03.md`), incluindo a grade BM25 × neural. Decisões D1-D11, E1 e E2 em `docs/notas/I02-plano-execucao.md`: **BGE-M3 ajustado (F2)** como modelo neural principal; lista do teste aprovada pela dupla.
+- **Feito (02/12):** busca neural (F2, Qdrant) e híbrida na demo, também com reviews (T06, T07); página `/experimentos`; os 3 jogos sem título ficam fora só da demo.
+- **Feito (02/12):** T05, busca exata × ANN com os vetores da F2: exata 16 ms por consulta; HNSW 0,7 ms com Recall@100 real 0,619 contra 0,623; PQ 35× menor e perde 0,073 (`src/ann/`, `docs/figuras/ann_recall_latencia.png`).
+- **Feito (02/12):** reranker sem treino e ajustado em todas as 1ª etapas (validação): ajuda os métodos fracos, piora a F2 sozinho; a fusão com a F2 dá +0,015 de NDCG@10, fora do teste (proposta de A/B na seção 7).
+- **Feito (02/12):** T11, teste rodado uma única vez (`docs/notas/T11-teste.md`): F2 0,620 / 0,287; BM25 0,396 / 0,140; BGE-M3 sem ajuste 0,329 / 0,134.
+- **Feito (03/12):** branch do Italo integrado no `main` local. A seção 3 ficou na versão enxuta; a versão longa dele está em `git show ced5d29:docs/relatorio/03-metodos.md`. A demo roda na máquina do Italo.
+- **Falta (03/12):** trocar os nomes internos (F2, F2_rev) por nomes claros em `/experimentos` e `/metricas`; seções 4, 5, 6 e 8 e pendentes da 3 e da 7 no Google Docs; ensaio.
 
 ## Pendências
 
 Sugestões aguardando avaliação e próximas tarefas: [`pendencias.md`](pendencias.md).
 
-- Italo: modelos usados (BGE-M3? BLaIR?), embeddings completos ou amostra, BM25/TF-IDF já feitos?
+- ~~Italo: modelos usados~~: BGE-M3 (base e ajustado), embeddings completos (catálogo, validação e teste), ver `notas/I01.md` e `I02.md`.
 - Confirmar com a professora se a demo conta para a nota.
 - Documento de Escopo, seção 5: trocar o exemplo em português por um real e incluir o baseline de popularidade.
