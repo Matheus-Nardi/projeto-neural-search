@@ -399,3 +399,29 @@ button, input { font-family: "Figtree", Arial, sans-serif; }
 .girando { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #f2d3a6; border-top-color: #e47911; animation: girar .9s linear infinite; flex-shrink: 0; }
 @keyframes girar { to { transform: rotate(360deg); } }
 .catalogo-nota { margin: 8px 0 0; font-size: 14px; color: #8c4a00; }
+
+/* explicação neural na página do jogo */
+.porque.metodo-neural { --metodo: #7a4fd0; }
+.neural-nota { margin: 8px 0 0; color: #565959; font-size: 14px; }
+.neural-mapa { display: block; width: 100%; max-width: 900px; margin: 14px auto 0; }
+.neural-mapa line { stroke: #cfd5da; stroke-width: 1.5; }
+.neural-mapa line.atual { stroke: #ff9900; stroke-width: 4; }
+.neural-mapa .no circle { fill: #fff; stroke: #7a4fd0; stroke-width: 3; }
+.neural-mapa .no.nos-dois circle { stroke: #2a78d6; }
+.neural-mapa .no.atual circle { stroke: #ff9900; stroke-width: 5; }
+.neural-mapa .no:hover circle, .neural-mapa .no:focus-visible circle { fill: #f3effc; }
+.neural-mapa text { text-anchor: middle; font-size: 13px; font-weight: 600; fill: #0f1111; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+.neural-mapa text.cos { font-weight: 500; fill: #565959; }
+.neural-mapa .centro rect { fill: #131921; }
+.neural-mapa .centro text { fill: #fff; stroke: none; font-size: 14px; }
+.neural-palavras { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.neural-palavras span { display: inline-flex; flex-direction: column; align-items: center; padding: 6px 12px; border-radius: 10px; border: 1px solid #d9cff2; font-size: 17px; font-weight: 600; background: color-mix(in srgb, #7a4fd0 calc(var(--int) * 45%), #fff); }
+.neural-palavras span.afasta { background: #f6f7f7; border: 1px dashed #9aa3a8; }
+.neural-palavras small { font-size: 12px; font-weight: 500; color: #37393b; }
+.neural-trecho { background: #efe9fb; color: #0f1111; border-radius: 3px; padding: 2px 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.neural-trecho.t1 { background: #cdbcf0; }
+.neural-trecho.t2 { background: #dfd3f6; }
+.neural-trecho small { font-weight: 700; color: #4d2f91; }
+.neural-carregando { color: #565959; }
+.neural-texto { white-space: normal; margin-top: 10px; }
+.neural-nota + .neural-palavras { margin-top: 10px; }

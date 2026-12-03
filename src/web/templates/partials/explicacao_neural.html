@@ -1,0 +1,69 @@
+<section class="porque metodo-neural" id="explicacao-neural" aria-label="Explicação neural">
+  <div class="porque-topo">
+    <h2>Neural (embeddings)</h2>
+    {% if not n.erro %}
+    <p class="porque-posicao {% if n.posicao is none %}fora{% endif %}">
+      {% if n.posicao is not none %}<strong>#{{ n.posicao }}</strong> no top 100{% else %}fora do top 100{% endif %}
+    </p>
+    {% endif %}
+  </div>
+  {% if n.erro %}
+  <div class="estado-erro" role="alert"><strong>Sem explicação neural:</strong> {{ n.erro }}</div>
+  {% else %}
+
+  <p class="porque-frase">Este jogo está a <b style="--cor: #7a4fd0">{{ "%.3f"|format(n.cosseno) }}</b> de similaridade da sua busca.</p>
+  <p class="neural-nota">A busca e cada jogo viram um vetor de significado. Quanto maior o cosseno, mais perto da busca.</p>
+
+  <svg class="neural-mapa" viewBox="0 0 {{ n.largura }} {{ n.altura }}" role="group" aria-label="Jogos mais próximos da busca">
+    {% set cx = n.largura / 2 %}{% set cy = n.altura / 2 - 12 %}
+    {% for v in n.vizinhos %}
+    <line x1="{{ cx }}" y1="{{ cy }}" x2="{{ v.x }}" y2="{{ v.y }}" class="{% if v.atual %}atual{% endif %}"/>
+    {% endfor %}
+    {% for v in n.vizinhos %}
+    <a href="{{ link_jogo(v.parent_asin, consulta, 'neural', catalogo) }}" class="no {% if v.atual %}atual{% endif %} {% if v.pos_lexico %}nos-dois{% endif %}">
+      <title>{{ v.titulo }} · cosseno {{ "%.3f"|format(v.cosseno) }}{% if n.tem_lexico %} · {% if v.pos_lexico %}#{{ v.pos_lexico }} no BM25{% else %}fora do top 100 do BM25{% endif %}{% endif %}</title>
+      <circle cx="{{ v.x }}" cy="{{ v.y }}" r="{{ 37 if v.atual else 31 }}"/>
+      {% if v.imagem %}<image href="{{ v.imagem }}" x="{{ v.x - 21 }}" y="{{ v.y - 21 }}" width="42" height="42"/>{% endif %}
+      <text x="{{ v.x }}" y="{{ v.y + (53 if v.atual else 47) }}">{{ v.titulo | truncate(25, True, '…', 0) }}</text>
+      <text x="{{ v.x }}" y="{{ v.y + (69 if v.atual else 63) }}" class="cos">{% if v.posicao %}#{{ v.posicao }} · {% endif %}{{ "%.3f"|format(v.cosseno) }}</text>
+    </a>
+    {% endfor %}
+    <g class="centro"><rect x="{{ cx - 48 }}" y="{{ cy - 19 }}" width="96" height="38" rx="19"/><text x="{{ cx }}" y="{{ cy + 5 }}">sua busca</text></g>
+  </svg>
+  <ul class="legenda">
+    <li style="--cor: #ff9900">este jogo</li>
+    {% if n.tem_lexico %}
+    <li style="--cor: #2a78d6">também no top 100 do BM25</li>
+    <li style="--cor: #7a4fd0">fora do top 100 do BM25</li>
+    {% else %}<li style="--cor: #7a4fd0">outros jogos próximos</li>{% endif %}
+  </ul>
+
+  {% if n.partes %}
+  <h3 class="explicacao-subtitulo">E se eu tirar uma palavra da busca?</h3>
+  <p class="neural-nota">Com a busca completa, a similaridade é <strong>{{ "%.3f"|format(n.cosseno) }}</strong>. Cada caixa mostra o que acontece sem aquela palavra.</p>
+  <p class="neural-palavras">
+    {% for p in n.partes %}<span class="{% if p.queda < 0 %}afasta{% endif %}" style="--int: {{ '%.3f'|format(p.int) }}"
+      title="Sem isto, o cosseno {{ 'cai' if p.queda >= 0 else 'sobe' }} {{ '%.4f'|format(p.queda|abs) }}">{{ p.texto }}<small>{% if p.queda|abs < 0.0005 %}não muda{% else %}{{ "cai" if p.queda > 0 else "sobe" }} {{ "%.3f"|format(p.queda|abs) }}{% endif %}</small></span>
+    {% endfor %}
+  </p>
+  <p class="neural-nota">{% if n.principal %}<strong>“{{ n.principal.texto }}”</strong> é o que mais liga a busca a este jogo: sem isso, a similaridade vai de {{ "%.3f"|format(n.cosseno) }} para {{ "%.3f"|format(n.cosseno - n.principal.queda) }}. {% endif %}Roxo: ajuda este jogo (quanto mais forte, mais ajuda). Tracejado: atrapalha, porque sem a palavra o jogo fica mais perto.</p>
+  {% endif %}
+
+  {% if n.trechos %}
+  <h3 class="explicacao-subtitulo">Que parte da descrição mais se parece com a busca?</h3>
+  <p class="neural-nota">Cada trecho é comparado sozinho com a busca, pelo significado. Os mais parecidos ficam em roxo, com a similaridade ao lado.</p>
+  <div class="texto-destacado neural-texto">
+    {%- for t in n.trechos %}{% if t.destaque %}<mark class="neural-trecho t{{ t.destaque }}">{{ t.texto }} <small>{{ t.destaque }}º · {{ "%.3f"|format(t.cosseno) }}</small></mark>{% else %}<span title="similaridade {{ '%.3f'|format(t.cosseno) }}">{{ t.texto }}</span>{% endif %} {% endfor %}
+    {%- if n.trechos_fora %}<em>(mais {{ n.trechos_fora }} trechos não analisados)</em>{% endif -%}
+  </div>
+  {% endif %}
+
+  <details class="calculos">
+    <summary>Como isto foi calculado</summary>
+    <p><strong>Modelo.</strong> Vetores <code>{{ n.vetores }}</code>, os mesmos da busca neural desta página.</p>
+    <p><strong>Mapa.</strong> A distância até o centro segue o cosseno real, ajustada à faixa dos jogos mostrados. O ângulo só espalha os jogos: dois jogos vizinhos no desenho não são necessariamente parecidos entre si.</p>
+    <p><strong>Palavras.</strong> Cada palavra é retirada da busca, o modelo gera outro vetor e mede-se a mudança no cosseno. É uma aproximação: ao contrário do BM25, os valores não somam o score, porque o modelo lê a frase inteira. Buscas longas são analisadas em grupos de palavras.</p>
+    <p><strong>Trechos.</strong> Cada trecho é vetorizado em separado e comparado com a busca. O ranking usa um único vetor do texto inteiro, então os trechos ajudam a interpretar, mas não são parcelas do score.</p>
+  </details>
+  {% endif %}
+</section>

@@ -286,7 +286,20 @@
   {% if catalogo %}<p class="catalogo-nota">Texto <strong>com reviews do treino</strong>, o mesmo catálogo da busca: posição, score e destaques abaixo usam esse texto.</p>{% endif %}
 </div>
 
-{% if origem_nao_lexica %}
+{% macro bloco_neural(gatilho) %}
+<div hx-get="{{ link_neural }}" hx-trigger="{{ gatilho }}" hx-swap="outerHTML"
+     hx-on::response-error="this.textContent = 'Não foi possível carregar a explicação neural.'"
+     hx-on::send-error="this.textContent = 'Não foi possível carregar a explicação neural.'">
+  <section class="porque metodo-neural neural-carregando" role="status">Calculando a explicação neural com o modelo…</section>
+</div>
+{% endmacro %}
+
+{% if neural_principal %}
+{% if metodo_origem == 'hibrido' %}
+<p class="catalogo-nota">O <strong>híbrido</strong> junta as posições do neural (peso maior) e do BM25. Veja abaixo como cada um chegou a este jogo.</p>
+{% endif %}
+{{ bloco_neural("load") }}
+{% elif origem_nao_lexica %}
 <div class="faixa-aviso aviso-origem" role="note">
   <span>
     Você chegou aqui pelo método <strong>{{ rotulo_origem }}</strong>. A explicação abaixo é
@@ -295,13 +308,15 @@
 </div>
 {% endif %}
 
-{{ explicacao(blocos[0]) }}
+{% set no_topo = 0 if metodo_origem == 'neural' and neural_principal else 1 %}
+{% for bloco in blocos[:no_topo] %}{{ explicacao(bloco) }}{% endfor %}
 
 <details class="comparar">
-  <summary>Comparar com {{ blocos[1:] | map(attribute="rotulo") | join(" e ") }}</summary>
+  <summary>Comparar com {{ blocos[no_topo:] | map(attribute="rotulo") | join(" e ") }}{% if tem_neural and not neural_principal %} e Neural{% endif %}</summary>
   <p class="aviso-escala">Os scores têm escalas diferentes e <strong>não se comparam diretamente</strong>:
-    compare a posição no top 100.{% if not tem_neural %} O método neural entra aqui quando o modelo estiver pronto.{% endif %}</p>
-  {% for bloco in blocos[1:] %}{{ explicacao(bloco) }}{% endfor %}
+    compare a posição no top 100.</p>
+  {% for bloco in blocos[no_topo:] %}{{ explicacao(bloco) }}{% endfor %}
+  {% if tem_neural and not neural_principal %}{{ bloco_neural("toggle from:closest details once") }}{% endif %}
 </details>
 
 {{ formulario() }}
