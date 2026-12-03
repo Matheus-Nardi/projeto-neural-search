@@ -1,0 +1,26 @@
+\documentclass[border=4pt]{standalone}
+\usepackage{pgfplots,pgfplotstable}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{pgfplots.dateplot}
+\usepackage{tikz}
+\input{estilo}
+\begin{document}
+\begin{tikzpicture}[font=\footnotesize, text=tinta]
+\begin{axis}[
+  date coordinates in=x, width=16cm, height=7.4cm,
+  xmin=2013-01-01, xmax=2023-09-01, ymin=0, ymax=95,
+  xtick={2013-01-01,2014-01-01,2015-01-01,2016-01-01,2017-01-01,2018-01-01,2019-01-01,2020-01-01,2021-01-01,2022-01-01,2023-01-01},
+  xticklabel=\year, ylabel={Avaliações por mês (mil)}, ytick={0,10,...,70},
+  ymajorgrids, grid style={borda!15}, axis line style={borda!50}, tick style={borda!50}, clip=true]
+  \fill[azulf] (axis cs:2013-01-01,0) rectangle (axis cs:2021-08-11,95);
+  \fill[laranjaf] (axis cs:2021-08-11,0) rectangle (axis cs:2022-07-16,95);
+  \fill[verdef] (axis cs:2022-07-16,0) rectangle (axis cs:2023-04-01,95);
+  \fill[borda!15] (axis cs:2023-04-01,0) rectangle (axis cs:2023-09-01,95);
+  \addplot[azul!85!black, line width=1pt] table[x=mes, y=mil, col sep=comma] {reviews_por_mes.csv};
+  \node[align=center] at (axis cs:2017-04-01,84) {\textbf{\textcolor{azul}{Treino}} (até 11/08/2021)\\1.391.241 avaliações de jogos: popularidade e texto\\{\scriptsize Valid. e teste: número de consultas}};
+  \node[align=center, font=\scriptsize] at (axis cs:2022-01-27,83) {\textbf{\textcolor{laranja}{Valid.}}\\14.595};
+  \node[align=center, font=\scriptsize] at (axis cs:2022-11-23,83) {\textbf{\textcolor{verde}{Teste}}\\12.085};
+  \node[rotate=90, font=\scriptsize, text=borda] at (axis cs:2023-06-15,48) {fora do teste};
+\end{axis}
+\end{tikzpicture}
+\end{document}

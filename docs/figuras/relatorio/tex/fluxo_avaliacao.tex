@@ -1,0 +1,27 @@
+% Exemplo real: validação, val_08279, BM25 sem avaliações.
+\documentclass[tikz,border=4pt]{standalone}
+\input{estilo}
+\newcommand{\hit}[1]{{\setlength{\fboxsep}{1pt}\colorbox{termo}{\strut\bfseries #1}}}
+\begin{document}
+\begin{tikzpicture}[font=\footnotesize, text=tinta]
+\node[entrada, text width=15cm, align=left] (rev) at (0,0) {\textbf{Avaliação real de uma pessoa} (nota 4) \hfill jogo avaliado: Hasbro Game Night\\[3pt]
+ ``\hit{Monopoly} is cool. Tried playing \hit{risk}. I didn't understand how and theres no instructions. \hit{Trivial} \hit{pursuit} is ok\dots{} a little boring.''};
+\node[caixa, text width=5.2cm] (busca) at (-4.1,-3) {\textbf{Busca (BM25)}\\compara o texto com os\\46.533 jogos do catálogo};
+\node[saida, dashed, text width=5.2cm] (gab) at (4.1,-3) {\textbf{Gabarito}\\Hasbro Game Night (Switch)\\{\scriptsize guardado à parte: a busca não vê}};
+\node[caixa, text width=7.4cm, align=left, anchor=north] (lista) at (-4.1,-4.7) {\textbf{Lista ordenada} (até 100 jogos)\\[3pt]
+ \begin{tabular}{@{}r@{~~}>{\leavevmode}p{5cm}r@{}}
+  \color{verde}\bfseries 1º & \color{verde}\bfseries Hasbro Game Night (Switch) & \color{verde}\bfseries 53,3\\
+  2º & Trivial Pursuit - Nintendo Wii & 50,5\\
+  3º & Trivial Pursuit (Jewel Case) - PC & 41,3\\
+  \dots & \dots & \dots
+ \end{tabular}};
+\node[meio, text width=5.2cm, anchor=north] (conf) at (4.1,-4.7) {\textbf{Conferência}\\em que posição está o gabarito?\\[3pt]{\large\bfseries 1º lugar}\\Recall@100 = 1 \quad NDCG@10 = 1};
+\node[saida, text width=15cm, anchor=north] (media) at (0,-7.75) {\textbf{Repetido para todas as consultas de validação (14.595)}\\média do BM25: Recall@100 = 0,381 \quad NDCG@10 = 0,132};
+\draw[seta] (rev.south -| busca) -- node[rotulo, right]{só o texto} (busca);
+\draw[seta, dashed, draw=verde] (rev.south -| gab) -- node[rotulo, right]{jogo avaliado} (gab);
+\draw[seta] (busca) -- (busca |- lista.north);
+\draw[seta, dashed, draw=verde] (gab) -- (gab |- conf.north);
+\draw[seta] (lista.east |- conf) -- (conf);
+\draw[seta] (conf) -- (conf |- media.north);
+\end{tikzpicture}
+\end{document}

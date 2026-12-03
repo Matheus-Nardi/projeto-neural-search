@@ -1,0 +1,39 @@
+\documentclass[tikz,border=4pt]{standalone}
+\input{estilo}
+\begin{document}
+\begin{tikzpicture}[font=\footnotesize, text=tinta]
+% Faixa 1: preparação
+\node[entrada, text width=2.9cm, minimum height=2.6cm] (cat) at (0,0) {\textbf{Catálogo}\\46.533 jogos\\[3pt]{\scriptsize texto sem ou com avaliações}};
+\node[caixa, text width=6.4cm, minimum height=2.6cm] (rep) at (5.4,0) {\textbf{Representação de cada jogo}\\[4pt]
+ {\scriptsize\begin{tabular}{@{}ll@{}}
+  Popularidade & nº de avaliações\\
+  TF-IDF & vetor de palavras\\
+  BM25 (variante) & índice de palavras\\
+  BGE-M3 & \emph{embedding}\\
+  Híbrido & BM25 e BGE-M3
+ \end{tabular}}};
+\node[base, text width=2.3cm, minimum height=2.1cm] (idx) at (11.8,0) {\textbf{Índice}\\{\scriptsize um por método}};
+\draw[seta] (cat) -- (rep);
+\draw[seta] (rep) -- (idx);
+% Faixa 2: a cada consulta
+\node[entrada, text width=2.9cm, minimum height=1.9cm] (q) at (0,-4.1) {\textbf{Consulta}\\texto livre};
+\node[caixa, text width=2.7cm, minimum height=1.9cm] (qr) at (4.05,-4.1) {\textbf{Representação da consulta}\\{\scriptsize mesmo método do índice}};
+\node[meio, text width=3cm, minimum height=1.9cm] (cand) at (8,-4.1) {\textbf{Geração de candidatos}\\{\scriptsize 46.533 $\rightarrow$ 100 jogos}};
+\node[saida, text width=2.9cm, minimum height=1.9cm] (rank) at (11.8,-4.1) {\textbf{Ranqueamento}\\{\scriptsize ordena os 100; a tela mostra os primeiros}};
+\draw[seta] (q) -- (qr);
+\draw[seta] (qr) -- (cand);
+\draw[seta] (cand) -- (rank);
+\draw[seta] (idx.south) -- ++(0,-0.75) -| node[rotulo, pos=0.25, above]{comparação} (cand.north);
+\node[passo] at (q.north west) {1}; \node[passo] at (qr.north west) {2};
+\node[passo] at (cand.north west) {3}; \node[passo] at (rank.north west) {4};
+\node[rotulo] at (cand.south) [yshift=-9pt] {avaliado pelo Recall@100};
+\node[rotulo] at (rank.south) [yshift=-9pt] {avaliado pelo NDCG@10};
+% Faixas
+\begin{scope}[on background layer]
+ \node[draw=borda!45, dashed, rounded corners=5pt, fit={(-1.8,1.75) (13.6,-1.55)}, inner sep=0pt] (f1) {};
+ \node[draw=borda!45, dashed, rounded corners=5pt, fit={(-1.8,-2.75) (13.6,-5.75)}, inner sep=0pt] (f2) {};
+\end{scope}
+\node[anchor=south west, font=\footnotesize\bfseries, text=borda] at (f1.north west) {Antes da busca (preparado uma vez)};
+\node[anchor=north west, font=\footnotesize\bfseries, text=borda] at (f2.south west) {A cada busca (começa na consulta, passo 1)};
+\end{tikzpicture}
+\end{document}

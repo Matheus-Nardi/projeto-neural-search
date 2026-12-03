@@ -112,6 +112,11 @@ Com um item relevante por consulta, Recall@K = HitRate@K.
 - **Feito (29/11):** T17, opção "Sem reviews | Com reviews" em `/buscar`, com subiu, caiu e entrou. O índice com reviews é montado no primeiro uso; para montar na subida, `PROJETO_REVIEWS_NA_SUBIDA=1`.
 - **Aguardando (29/11):** embeddings do Italo (em geração).
 - **A decidir:** montar o índice com reviews sempre na subida; recolher o IC e as métricas secundárias na tela; unificar cores e formato pt-BR.
+- **Decidido (01/12):** relatório enxuto (cerca de 14 páginas de texto, foco em figuras e diagramas), revisado **seção por seção no próprio Google Docs**; figuras e diagramas são inseridos à mão por Matheus.
+- **Feito (01/12):** seções 1 e 2 enxutas aplicadas no Google Docs (faltam as figuras e a atualização do sumário). **Próximo:** seção 3.
+- **Feito (01/12):** seção 3 enxuta aplicada no Google Docs, com capturas novas da demo; neural, híbrido e Figuras 3 a 6 a inserir. **Decidido (01/12, Matheus):** não medir ANN com modelo substituto (MiniLM) nem dados que não representem o cenário real; a seção 4 espera os vetores do BGE-M3.
+- **Feito (01/12):** seção 7 aplicada no Google Docs; Figura 7 a inserir. **Próximo:** seção 5.
+- **Respondido pela professora (01/12):** na atividade, o teste A/B é "uma comparação entre algoritmos/métricas para verificar a relevância e grau de certeza do seu resultado". A 7.3 passou a ser a comparação pareada entre alternativas, com IC de 95%.
 
 ## Pendências
 

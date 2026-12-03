@@ -1,0 +1,18 @@
+\documentclass[tikz,border=4pt]{standalone}
+\input{estilo}
+\begin{document}
+\begin{tikzpicture}[font=\footnotesize, text=tinta]
+\node[base, text width=3.2cm, aspect=0.12] (av) at (-3.4,0) {\textbf{Avaliações}\\{\scriptsize texto, nota, data, votos}};
+\node[base, text width=3.2cm, aspect=0.12] (md) at (3.4,0) {\textbf{Metadados}\\{\scriptsize título, descrição, categorias}};
+\node[meio, text width=11.4cm] (prep) at (0,-1.9) {\textbf{1. Preparação dos dados}\\{\scriptsize seleção dos jogos · limpeza do texto · remoção de repetidos · divisão por data}};
+\node[caixa, text width=3.3cm, minimum height=1.35cm] (cat) at (-4.2,-3.7) {\textbf{Catálogo}\\{\scriptsize sem e com avaliações do treino}};
+\node[caixa, text width=3.3cm, minimum height=1.35cm] (pop) at (0,-3.7) {\textbf{Popularidade}\\{\scriptsize avaliações no treino}};
+\node[entrada, text width=3.3cm, minimum height=1.35cm] (con) at (4.2,-3.7) {\textbf{Consultas}\\{\scriptsize validação e teste}};
+\node[meio, text width=11.4cm] (bus) at (0,-5.5) {\textbf{2. Busca}\\{\scriptsize popularidade · TF-IDF · BM25 · BGE-M3 · híbrido: 100 jogos por consulta}};
+\node[saida, text width=5.1cm, minimum height=1.5cm] (ava) at (-3.15,-7.5) {\textbf{3. Avaliação}\\{\scriptsize compara com o gabarito: recuperação, ordenação e qualidade da lista}};
+\node[saida, text width=5.1cm, minimum height=1.5cm] (demo) at (3.15,-7.5) {\textbf{4. Demonstração}\\{\scriptsize Amazontins: busca ao vivo e explicação dos resultados}};
+\draw[seta] (av) -- (av |- prep.north); \draw[seta] (md) -- (md |- prep.north);
+\foreach \n in {cat,pop,con} {\draw[seta] (\n |- prep.south) -- (\n); \draw[seta] (\n) -- (\n |- bus.north);}
+\draw[seta] (ava |- bus.south) -- (ava); \draw[seta] (demo |- bus.south) -- (demo);
+\end{tikzpicture}
+\end{document}

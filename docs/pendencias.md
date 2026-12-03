@@ -24,7 +24,7 @@ Sugestões do orquestrador ainda **não decididas**. Quando decidir, registrar n
 - Seção 3 (no Docs e em `relatorio/03-metodos.md`): revisar em dupla; fazer o fluxograma; preencher o neural e o híbrido; conferir as quebras de página das Tabelas 10 e 11.
 - Stopwords de 318 palavras removem "call" e "fire": declarar na seção 7 (ou testar uma lista com exceções, só na validação).
 
-- **Explicar no relatório e na apresentação** (pedido de Matheus, 26/11) quais campos dos metadados e das reviews são usados e para quê: a busca compara o texto da review (consulta) só com título + features + descrição do catálogo; o jogo avaliado é o gabarito. Na comparação principal as reviews não são indexadas; na variante "com reviews" (27/11) entram só reviews do treino. Incluir um exemplo real e um diagrama (seções 1, 2 e 3). Seção 1 feita (Figura 1); faltam as seções 2 e 3 e a apresentação.
+- **Explicar no relatório e na apresentação** (pedido de Matheus, 26/11) quais campos dos metadados e das reviews são usados e para quê: a busca compara o texto da review (consulta) só com título + features + descrição do catálogo; o jogo avaliado é o gabarito. Na comparação principal as reviews não são indexadas; na variante "com reviews" (27/11) entram só reviews do treino. Incluir um exemplo real e um diagrama (seções 1, 2 e 3). Em 01/12, a figura do exemplo (`figuras/06_exemplo_consulta.png`) saiu da seção 1 e vai para a 3, junto do BM25, com título descritivo; faltam as seções 2 e 3 e a apresentação.
 
 - Seção 2 do relatório: declarar as 40/42 consultas abaixo de 100 caracteres após limpar o HTML.
 - Google Docs: atualizar o sumário; padronizar "reviews"/"avaliações" e a linha "Fonte"; enxugar repetições entre 1.1, 1.3, 2.1, 2.3 e 2.4.
@@ -35,6 +35,14 @@ Sugestões do orquestrador ainda **não decididas**. Quando decidir, registrar n
 - Google Docs: inserir à mão as Figuras 7 a 9 (`figuras/web/`) nos marcadores da 3.6; refazer as capturas quando o neural e o híbrido entrarem na tela.
 - Italo: conferir se aceitou o convite e recebeu o recado sobre a I01 (arquivos enviados em 26/11; coluna `id` nos `_ids.parquet`).
 - Confirmar com a professora se a demo conta para a nota.
+- Fluxogramas (D02): avaliar e aplicar depois o https://archify.si/ (sugestão de Italo, 01/12). Ainda não testado.
+- Seção 7 (saiu do Quadro 2 em 01/12, precisa entrar nas ameaças): avaliação escrita depois do uso; textos de nota 1 a 3 não avaliados; consultas curtas fora; outros jogos adequados contam como erro; 9,0% dos jogos só com título; 21,3% sem avaliação elegível; `helpful_vote` inclui votos posteriores ao treino; mesmo par usuário-jogo no treino e no teste com textos diferentes.
+- Seção 7 (saiu da 2.1 em 01/12): itens de categoria incompleta (jogos e consoles) somariam 28% a mais de consultas possíveis no teste; classificador de títulos (n-gramas de caracteres e regressão logística, 92,8% de acurácia) indicou 3.776 jogos entre os sem categoria, cerca de 3% a mais de consultas (comentário da professora sobre classificar); 792 itens do catálogo (1,7%) marcados como suspeitos por regra e conferência manual, sinalizados na demo e não removidos.
+- Fluxograma da avaliação (sugestão de Matheus, 01/12): review do teste → só o texto vai para a busca → comparação com os 46.533 jogos → lista de até 100 → conferência da posição do jogo avaliado (gabarito) → média por método. Candidato à seção 1.
+- Google Docs: atualizar o sumário; na revisão da seção 3, renumerar Tabelas 10 e 11 para 2 e 3 e Figuras 7 a 9 para 3 a 5 (**substituído:** numeração nova da seção 3 em 01/12, Figuras 3 a 6 e Quadros 3 a 5; a tabela de ajuste saiu, então a próxima tabela é a 2).
+- Figuras do relatório (01/12): TikZ em `figuras/relatorio/tex/` (gerar com `sh gerar.sh`). Archify não foi testado. Ao inserir, atualizar os títulos das Figuras 1 e 2 no Docs. A arquitetura e o fluxo mostram BGE-M3 e híbrido como parte do desenho: retirar se não forem implementados.
+- Seção 7 aplicada com os 792 itens suspeitos citados **sem a conferência da dupla** (ver decisão 3). A Figura 7 (`figuras/web/06_metricas_resumo.png`) será renumerada se as seções 4 a 6 ganharem figuras.
+- Seção 3, Quadro 3: **remover a coluna "Situação"** quando o neural e o híbrido estiverem definidos.
 
 ## Próximas tarefas liberadas
 
