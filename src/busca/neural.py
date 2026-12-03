@@ -175,3 +175,14 @@ def registrar(dir_artefatos: Path | None = None) -> None:
     if chave not in _CACHE:
         _CACHE[chave] = BuscadorNeural(pasta, vetores)
     REGISTRO.registrar(_CACHE[chave], substituir=True)
+    if os.environ.get("NEURAL_PRECARREGAR", "1") == "1":
+        # carrega o modelo em segundo plano na subida: a 1ª busca da demo não paga os ~10 s
+        threading.Thread(target=_precarregar, args=(_CACHE[chave],), name="neural-precarga", daemon=True).start()
+
+
+def _precarregar(buscador: BuscadorNeural) -> None:
+    try:
+        buscador._carregar_codificador()
+        logger.warning("Modelo neural (%s) pré-carregado.", buscador.vetores)
+    except Exception:  # noqa: BLE001 - sem modelo, a busca cai nos resultados pré-calculados
+        logger.exception("Falha ao pré-carregar o modelo neural.")

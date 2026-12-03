@@ -11,7 +11,7 @@ O BGE-M3 sem ajuste perde para o BM25 (0,329 contra 0,396 no teste). O ganho apa
 
 ## 6.2 O ganho está onde falta a palavra em comum
 
-**Tabela 16** — Recall@100 por quantidade de palavras em comum entre a avaliação e os metadados do jogo certo (validação)
+**Tabela 17** — Recall@100 por quantidade de palavras em comum entre a avaliação e os metadados do jogo certo (validação)
 
 | Fatia | Consultas | BM25 | BGE-M3 sem ajuste | BGE-M3 ajustado |
 |---|---:|---:|---:|---:|

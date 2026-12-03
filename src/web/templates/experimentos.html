@@ -34,7 +34,7 @@
   <div class="metricas-topo-cabecalho">
     <div class="metricas-etiquetas">
       <span class="selo-validacao">Somente validação</span>
-      <span class="selo-escopo">Conjunto de teste reservado</span>
+      <span class="selo-escopo">Teste avaliado uma única vez{% if dados.teste and dados.teste.quando %} ({{ dados.teste.quando }}){% endif %}</span>
     </div>
     <h1 id="exp-pergunta" class="metricas-pergunta">O que o ajuste fino, os híbridos e o reranker acrescentam?</h1>
     <p class="metricas-experimento">
@@ -49,6 +49,26 @@
 {% if not dados.disponivel %}
 <section class="metricas-cartao"><p>Os resultados das variações ainda não foram gerados (<code>python -m src.avaliacao.variacoes</code>).</p></section>
 {% else %}
+
+{% if dados.teste %}
+<section class="metricas-cartao" aria-labelledby="exp-teste">
+  <h2 id="exp-teste" class="metricas-h2">Resultado final no teste ({{ dados.teste.n }} consultas, avaliado uma única vez)</h2>
+  <p class="metricas-sub">Métodos fixados antes de ler o teste. Busca exata. Diferença de Recall@100 contra o BM25 com bootstrap pareado (IC 95%).</p>
+  <div class="tabela-rolagem">
+    <table class="metricas-tabela metricas-tabela-compacta">
+      <thead><tr><th>Método</th><th class="num">Recall@100</th><th class="num">NDCG@10</th><th class="num">Jogos novos</th><th class="num">Conhecidos</th><th class="num">Recall@100 × BM25</th></tr></thead>
+      <tbody>
+      {% for l in dados.teste.linhas %}
+      <tr class="{% if l.principal %}exp-principal linha-principal{% endif %}"><td>{{ l.rotulo }}</td><td class="num">{{ l.r100 }}</td><td class="num">{{ l.ndcg }}</td>
+        <td class="num">{{ l.novo }}</td><td class="num">{{ l.conhecido }}</td>
+        <td class="num"><span class="exp-dif-{{ l.classe }}">{{ l.dif }}</span>{% if l.ic %}<span class="exp-ic">{{ l.ic }}</span>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="exp-nota">A busca neural só supera o BM25 depois do ajuste ao domínio. O restante da página usa a validação, onde as variações foram comparadas e escolhidas.</p>
+</section>
+{% endif %}
 
 {% if dados.trajetoria %}
 {% set t = dados.trajetoria %}
@@ -132,6 +152,27 @@
 </section>
 {% endif %}
 
+{% if dados.ann %}
+<section class="metricas-cartao" aria-labelledby="exp-ann">
+  <h2 id="exp-ann" class="metricas-h2">Busca exata × aproximada (ANN): quanto se perde e quanto se ganha</h2>
+  <p class="metricas-sub">Mesmos vetores do BGE-M3 ajustado; muda só o jeito de procurar os vizinhos mais próximos. 2.000 consultas da validação, 1 thread.
+    ANN Recall = quanto do top K da busca exata o índice também devolve; "jogo certo" = Recall@100 de relevância.</p>
+  <div class="tabela-rolagem">
+    <table class="metricas-tabela metricas-tabela-compacta">
+      <thead><tr><th>Índice</th><th class="num">ANN Recall@10</th><th class="num">ANN Recall@100</th><th class="num">Latência (mediana)</th>
+        <th class="num">Mais rápido que a exata</th><th class="num">Jogo certo no top 100</th><th class="num">Tamanho</th></tr></thead>
+      <tbody>
+      {% for l in dados.ann.linhas %}
+      <tr class="{% if l.destaque or l.exata %}exp-principal linha-principal{% endif %}"><td>{{ l.rotulo }}</td><td class="num">{{ l.ann10 }}</td><td class="num">{{ l.ann100 }}</td>
+        <td class="num">{{ l.p50 }} ms</td><td class="num">{{ l.vezes }}</td><td class="num">{{ l.rel }}</td><td class="num">{{ l.tam }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="exp-nota">Com 46 mil jogos a busca exata já é rápida; o HNSW fica cerca de 23 vezes mais rápido perdendo quase nada do jogo certo. A aproximação vira necessária quando o catálogo chega a milhões de itens. No Qdrant, a ida e volta HTTP pesa mais que o índice.</p>
+</section>
+{% endif %}
+
 {% if dados.pesos %}
 <section class="metricas-cartao" aria-labelledby="exp-pesos">
   <h2 id="exp-pesos" class="metricas-h2">O "ajuste fino" do BM25: um peso por palavra</h2>
@@ -158,17 +199,19 @@
   <div class="tabela-rolagem">
     <table class="metricas-tabela metricas-tabela-compacta">
       <thead><tr><th>1ª etapa</th><th class="num">Recall@100</th><th class="num">Sem reranker</th><th class="num">Genérico (metadados)</th>
-        <th class="num">Genérico (com reviews)</th><th class="num">Ajustado</th></tr></thead>
+        <th class="num">Genérico (com reviews)</th><th class="num">Ajustado</th><th class="num">Ajustado + ordem original</th></tr></thead>
       <tbody>
       {% for l in dados.reranker.linhas %}
       <tr><td>{{ l.rotulo }}</td><td class="num">{{ l.r100 }}</td><td class="num">{{ l.sem }}</td>
-        {% for v in ('meta', 'reviews', 'ft_meta') %}<td class="num"><span class="exp-dif-{{ l.cel[v][1] or 'neutro' }}">{{ l.cel[v][0] }}</span></td>{% endfor %}
+        {% for v in ('meta', 'reviews', 'ft_meta', 'fusao') %}<td class="num"><span class="exp-dif-{{ l.cel[v][1] or 'neutro' }}">{{ l.cel[v][0] }}</span></td>{% endfor %}
       </tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
-  <p class="exp-nota">O reranker genérico foi treinado com perguntas de busca, não com reviews: só ajuda o modelo base.
+  <p class="exp-nota">O genérico foi treinado com perguntas de busca, não com reviews: só ajuda o modelo base. O ajustado ajuda muito os métodos fracos,
+    mas sozinho piora o BGE-M3 ajustado; combinado com a ordem original (peso escolhido na metade antiga da amostra), melhora-o em cerca de 0,015,
+    um ganho que fica para um teste A/B, porque não estava na lista fixada antes do teste.
     {% if not dados.reranker.ft_pronto %}O ajustado ainda está em treino.{% endif %}</p>
 </section>
 {% endif %}

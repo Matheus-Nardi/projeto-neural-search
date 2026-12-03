@@ -62,6 +62,7 @@ def test_sem_modelo_usa_resultados_precalculados(tmp_path, monkeypatch):
 
 
 def test_registrar_sem_vetores_nao_registra(tmp_path, monkeypatch):
+    monkeypatch.setenv("NEURAL_PRECARREGAR", "0")
     reg = RegistroBuscadores()
     monkeypatch.setattr(neural, "REGISTRO", reg)
     neural.registrar(tmp_path)

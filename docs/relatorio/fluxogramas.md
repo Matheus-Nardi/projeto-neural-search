@@ -1,6 +1,6 @@
 # Fluxogramas (rascunho)
 
-> **Status:** rascunho de 02/12 em Mermaid; converter em figura para o relatório e os slides. **[PENDENTE]**
+> **Status:** 02/12. Figuras geradas em `docs/figuras/fluxograma_arquitetura.png` e `docs/figuras/fluxograma_codigo.png` (Mermaid 11.4.1, renderizado no Chrome sem janela).
 
 ## Figura A — Arquitetura de busca (o que acontece numa consulta)
 
@@ -8,13 +8,13 @@
 flowchart LR
     U["Usuário digita a busca<br/>(no estudo: o texto de uma avaliação)"] --> V["BGE-M3 ajustado<br/>texto → vetor de 1.024 números"]
     U --> L["BM25<br/>palavras da busca"]
-    subgraph C["Etapa 1 · geração de candidatos (prioriza velocidade e cobertura)"]
+    subgraph C["Etapa 1 · geração de candidatos"]
         V --> I["Índice HNSW (Qdrant)<br/>100 vizinhos mais próximos<br/>ANN: 0,7 ms × 16 ms da exata"]
         L --> IL["Índice invertido<br/>100 jogos com mais palavras em comum"]
         I --> F["Fusão RRF (híbrido, opcional)"]
         IL --> F
     end
-    subgraph R["Etapa 2 · ranqueamento (testado, fora da recomendação)"]
+    subgraph R["Etapa 2 · ranqueamento (testada)"]
         F --> RR["Reranker cross-encoder<br/>lê busca + jogo juntos"]
     end
     I -->|recomendado| T["Top 10 mostrado ao usuário"]

@@ -195,9 +195,55 @@ def tabela_reranker(art: Path, d: pd.DataFrame | None) -> dict[str, Any] | None:
         if sem == "—":
             continue
         cel = {v: valor(v, rid, "rr") for v in ("meta", "reviews", "ft_meta")}
+        cel["fusao"] = valor("ft_meta", rid, "fusao") if fs["ft_meta"] is not None else ("—", "")
         linhas.append({"rotulo": rot.get(rid, rid), "sem": sem, "cel": cel,
                        "r100": fmt(fs["meta"][(fs["meta"]["id"] == rid) & (fs["meta"]["reranker"] == "sem")]["recall@100"].iloc[0])})
     return {"linhas": linhas, "ft_pronto": fs["ft_meta"] is not None}
+
+
+def tabela_teste(art: Path) -> dict[str, Any] | None:
+    arq = art / "teste" / "resumo_teste.csv"
+    if not arq.exists():
+        return None
+    d = pd.read_csv(arq)
+    principais = {"B1", "N0", "FT-F2"}
+    linhas = []
+    for _, r in d.iterrows():
+        dif = "referência" if r["id"] == "B1" else fmt(r.get("dif_B1_recall@100"), sinal=True)
+        ic = "" if r["id"] == "B1" else f"[{fmt(r.get('dif_B1_recall@100_inf'), sinal=True)}; {fmt(r.get('dif_B1_recall@100_sup'), sinal=True)}]"
+        linhas.append({"rotulo": r["metodo"], "principal": r["id"] in principais, "r100": fmt(r["recall@100"]),
+                       "ndcg": fmt(r["ndcg@10"]), "novo": fmt(r["recall@100_novo"]),
+                       "conhecido": fmt(r["recall@100_conhecido"]), "dif": dif, "ic": ic,
+                       "classe": "pos" if r.get("dif_B1_recall@100_inf", 0) > 0 else "neg" if r.get("dif_B1_recall@100_sup", 0) < 0 else "neutro"})
+    rodado = json.loads((art / "teste" / "RODADO.json").read_text()) if (art / "teste" / "RODADO.json").exists() else {}
+    return {"linhas": linhas, "n": rodado.get("n_consultas"), "quando": str(rodado.get("quando", ""))[:10]}
+
+
+def tabela_ann(art: Path) -> dict[str, Any] | None:
+    arq = art / "ann" / "ann_completo.csv"
+    if not arq.exists():
+        return None
+    d = pd.read_csv(arq)
+    escolhas = [("Flat (exata)", None, "Busca exata (compara com todos os jogos)"),
+                ("HNSW", 64, "HNSW (grafo), efSearch 64"), ("HNSW", 128, "HNSW (grafo), efSearch 128"),
+                ("HNSW", 512, "HNSW (grafo), efSearch 512"), ("IVF (", 16, "IVF (256 grupos), nprobe 16"),
+                ("IVF (", 64, "IVF (256 grupos), nprobe 64"), ("IVF-PQ", 64, "IVF-PQ (vetor comprimido em 64 bytes), nprobe 64"),
+                ("Qdrant HNSW", 128, "Qdrant HNSW (o da demo), ef 128")]
+    exata = d[d["indice"].str.startswith("Flat") & (d["k"] == 100)].iloc[0]
+    linhas = []
+    for prefixo, v, rotulo in escolhas:
+        g = d[d["indice"].str.startswith(prefixo) & (d["k"] == 100)]
+        g = g[g["valor_parametro"].isna()] if v is None else g[g["valor_parametro"] == v]
+        if g.empty:
+            continue
+        r = g.iloc[0]
+        g10 = d[(d["indice"] == r["indice"]) & (d["k"] == 10) & ((d["valor_parametro"] == v) if v is not None else d["valor_parametro"].isna())]
+        linhas.append({"rotulo": rotulo, "ann10": fmt(g10["ann_recall"].iloc[0]) if not g10.empty else "—",
+                       "ann100": fmt(r["ann_recall"]), "p50": fmt(r["latencia_p50_ms"], 2),
+                       "vezes": f"{exata['latencia_p50_ms'] / r['latencia_p50_ms']:.0f}×".replace(".", ","),
+                       "rel": fmt(r["recall100_relevancia"]), "tam": "—" if pd.isna(r["tamanho_mb"]) else f"{r['tamanho_mb']:.0f} MB",
+                       "destaque": prefixo == "HNSW" and v == 128, "exata": v is None})
+    return {"linhas": linhas}
 
 
 def carregar(art: Path) -> dict[str, Any]:
@@ -216,7 +262,8 @@ def carregar(art: Path) -> dict[str, Any]:
         ganho = {"bm25": fmt(d.loc["B4", "recall@100"] - d.loc["B1", "recall@100"], sinal=True),
                  "neural": fmt(d.loc["FT-F2", "recall@100"] - d.loc["N0", "recall@100"], sinal=True)}
     return {"disponivel": True, "n_rodadas": len(d), "grupos": grupos, "trajetoria": grafico_trajetoria(d),
-            "grade": grade_hibridos(d), "pesos": pesos, "ganho_ajuste": ganho, "reranker": tabela_reranker(art, d)}
+            "grade": grade_hibridos(d), "pesos": pesos, "ganho_ajuste": ganho, "reranker": tabela_reranker(art, d),
+            "teste": tabela_teste(art), "ann": tabela_ann(art)}
 
 
 @router.get("/experimentos", response_class=HTMLResponse)

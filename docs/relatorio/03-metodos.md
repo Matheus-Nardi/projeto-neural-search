@@ -10,7 +10,11 @@ Esta seção descreve os métodos comparados, a forma como cada um pontua os jog
 
 Todos os métodos recebem a consulta em texto e devolvem até 100 jogos, ordenados por uma pontuação. Os 100 itens correspondem à etapa de geração de candidatos, avaliada pelo Recall@100. A ordem nas 10 primeiras posições é avaliada pelo NDCG@10 (ver seção 1). Nos métodos principais, a mesma pontuação seleciona e ordena os candidatos. Um segundo modelo de ranqueamento (*reranker*) foi testado sobre os 100 candidatos de cada método (seção 3.6) e não entrou na comparação final. Todos usam o mesmo catálogo, de 46.533 jogos, as mesmas consultas e a mesma interface, `buscar(consulta, k)`, usada pela avaliação e pela demonstração. O Quadro 3 resume os métodos.
 
-Os fluxogramas da arquitetura e do código estão em `fluxogramas.md` **[PENDENTE: converter em figura]**.
+**Figura 6a** — Arquitetura de busca
+
+![Arquitetura de busca.](../figuras/fluxograma_arquitetura.png)
+
+Fonte: elaborado pelos autores. O fluxo do código está em `../figuras/fluxograma_codigo.png`.
 
 **Quadro 3** — Métodos comparados
 
@@ -187,7 +191,25 @@ Fonte: elaborado pelos autores.
 
 A busca oferece também o modelo neural ajustado e o híbrido, cada um sem e com avaliações no texto do jogo, com selos que indicam quanto cada jogo subiu ou caiu ao ligar as avaliações. A consulta é vetorizada pelo modelo ajustado, e os vizinhos mais próximos são buscados no Qdrant, com índice HNSW (ver seção 4). Os três jogos sem título do catálogo ficam ocultos apenas na demonstração (ver seção 7). A página "Experimentos" resume o ajuste fino, as variações, os híbridos e o *reranker* na validação.
 
-**[PENDENTE]** Capturas das telas neural, híbrida e "Experimentos"; comparação lado a lado (`/comparar`); execução em Docker.
+**Figura 10a** — Busca neural (modelo ajustado) para *relaxing farming game to play with friends*
+
+![Busca neural.](../figuras/web/06_busca_neural.png)
+
+Fonte: elaborado pelos autores.
+
+**Figura 10b** — A mesma busca em português: modelo neural (esquerda) e BM25 (direita)
+
+![Busca em português pelo modelo neural.](../figuras/web/07_busca_pt_neural.png) ![Busca em português pelo BM25.](../figuras/web/08_busca_pt_bm25.png)
+
+Fonte: elaborado pelos autores. O BGE-M3 é multilíngue e mantém essa capacidade depois do ajuste: a consulta em português encontra jogos de fazenda descritos em inglês, enquanto o BM25 casa apenas palavras como *para*, *jogo* e *com*. Demonstração qualitativa, não avaliada.
+
+**Figura 10c** — Busca neural com avaliações no texto do jogo, com o movimento de cada resultado
+
+![Busca neural com avaliações.](../figuras/web/09_neural_com_reviews.png)
+
+Fonte: elaborado pelos autores. A página "Experimentos" (`../figuras/web/10_experimentos.png`) reúne o teste, o ajuste fino, as variações, os híbridos, a busca aproximada e o *reranker*.
+
+**[PENDENTE]** Comparação lado a lado (`/comparar`, do Matheus) e execução em Docker.
 
 ## Referências desta seção
 

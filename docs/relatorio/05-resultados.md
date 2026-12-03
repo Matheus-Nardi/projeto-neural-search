@@ -2,7 +2,6 @@
 
 > **Status:** rascunho de 02/12, a revisar pela dupla.
 > **Origem dos números:** `artefatos/teste/resumo_teste.csv` e `metricas_teste.csv` (teste); `artefatos/variacoes/rodadas.csv` (validação). Nota: `docs/notas/T11-teste.md`.
-> **[PENDENTE]** Diversidade, novidade e o segmento "cita o título", já calculados em `metricas_teste.csv`.
 
 ## 5.1 Protocolo
 
@@ -62,4 +61,38 @@ Fonte: elaborado pelos autores.
 - **O ganho vale para jogos novos**, que são metade do teste: 0,633 contra 0,445 do BM25. Os métodos que dependem de avaliações ou de popularidade melhoram os conhecidos e pioram os novos.
 - **Os híbridos ampliam pouco o top 100** (+0,008 e +0,016) e **pioram o topo da lista** (NDCG@10 menor, IC abaixo de zero). O método recomendado é o modelo ajustado sozinho.
 - **Validação e teste concordam:** modelo ajustado 0,629 → 0,620; BM25 0,381 → 0,396 (ver seção 7).
-- **Qualidade da lista:** o modelo ajustado cobre menos o catálogo no top 10 que o BM25 (0,445 contra 0,510); a popularidade derruba a cobertura do híbrido para 0,325. **[PENDENTE: diversidade e novidade.]**
+- **Qualidade da lista:** ver 5.5.
+
+## 5.5 Qualidade da lista (teste, top 10)
+
+**Tabela 16** — Cobertura, diversidade e novidade no top 10 (teste)
+
+| Método | Cobertura@10 | Diversidade@10 | Novidade@10 (bits) |
+|---|---:|---:|---:|
+| Popularidade | 0,000 | 0,963 | 7,9 |
+| TF-IDF | 0,483 | 0,738 | 18,0 |
+| BM25 | 0,510 | 0,780 | 17,7 |
+| BM25 + 10 avaliações | **0,609** | 0,818 | 16,8 |
+| BGE-M3 sem ajuste | 0,329 | 0,851 | 17,8 |
+| **BGE-M3 ajustado** | 0,445 | 0,816 | 15,8 |
+| Híbrido: ajustado + BM25 | 0,443 | 0,799 | 15,5 |
+| Híbrido com popularidade | 0,325 | 0,839 | 13,9 |
+
+Fonte: elaborado pelos autores. Cobertura: fração do catálogo que aparece em algum top 10. Diversidade: dissimilaridade média (TF-IDF) entre os jogos de cada lista. Novidade: −log₂ da popularidade no treino; quanto maior, menos populares os jogos sugeridos.
+
+- O modelo ajustado concentra as sugestões num conjunto menor de jogos que o BM25 (cobertura 0,445 contra 0,510) e sugere jogos um pouco mais populares (novidade 15,8 contra 17,7 bits). O efeito se acentua com popularidade na ordenação (cobertura 0,325; 13,9 bits).
+- A diversidade dentro de cada lista fica parecida entre os métodos de texto (0,74 a 0,85). A popularidade tem diversidade alta porque devolve a mesma lista de sucessos variados para qualquer consulta.
+- O ganho de relevância do modelo ajustado vem, portanto, com listas um pouco menos variadas no catálogo, uma troca a considerar na seção 7.
+
+## 5.6 Consultas que citam o título (teste, Recall@100)
+
+| Método | Cita o título (329) | Não cita (11.756) |
+|---|---:|---:|
+| BM25 | 0,924 | 0,381 |
+| BGE-M3 sem ajuste | 0,903 | 0,313 |
+| **BGE-M3 ajustado** | **0,991** | **0,610** |
+| Híbrido: ajustado + BM25 | 0,994 | 0,617 |
+
+Fonte: elaborado pelos autores.
+
+Quando a avaliação cita o título do jogo, todos os métodos de texto acertam quase sempre. A diferença entre eles está nas 97% das consultas que não citam o título, onde o modelo ajustado tem 0,610 contra 0,381 do BM25.
