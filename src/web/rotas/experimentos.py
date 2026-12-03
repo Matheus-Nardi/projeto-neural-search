@@ -54,6 +54,13 @@ GRUPOS: tuple[tuple[str, tuple[tuple[str, str, str], ...]], ...] = (
     ("Híbridos (RRF)", (("H3", "F2 + BM25", ""), ("H7", "F2 + F2 com reviews + BM25 com todas", "reviews"),
                         ("H8", "F2 + BM25 com todas, ambos com popularidade", "popularidade"))),
 )
+# cada linha comparada com a base de onde saiu (a pergunta "essa mudança ajudou?"), e não com o melhor método
+BASE: dict[str, str] = {"B6": "B1", "B4": "B1", "B17": "B1", "B11": "B1", "B16": "B1", "N0": "B1", "N1": "N0",
+                        "FT-F2": "N0", "N5": "FT-F2", "N10": "FT-F2", "N9": "FT-F2", "N8": "FT-F2", "N6": "FT-F2",
+                        "H3": "FT-F2", "H7": "FT-F2", "H8": "FT-F2", "T0": "B1"}
+NOME_BASE: dict[str, str] = {"B1": "BM25", "N0": "BGE-M3 base", "FT-F2": "F2"}
+EMPATE = 0.005                       # diferenças de Recall@100 menores que isso aparecem como empate
+
 LEXICOS: tuple[tuple[str, str], ...] = (("B1", "BM25"), ("B6", "BM25 + reviews"), ("B4", "BM25 ajustado"),
                                         ("B17", "ajustado + reviews"))
 NEURAIS: tuple[tuple[str, str], ...] = (("N0", "Base"), ("N1", "Base + reviews"), ("FT-F2", "F2"),
@@ -86,17 +93,18 @@ def linha(d: pd.DataFrame, rid: str, rotulo: str, tipo: str) -> dict[str, Any] |
     if rid not in d.index:
         return None
     r = d.loc[rid]
-    eh_f2 = rid == "FT-F2"
+    base = BASE.get(rid)
+    comp = {"base": "", "dif": "—", "veredito": "", "classe": "neutro"}
+    if base in d.index:
+        dif = float(r["recall@100"] - d.loc[base, "recall@100"])
+        veredito, classe = (("empate", "neutro") if abs(dif) < EMPATE else
+                            ("melhorou", "pos") if dif > 0 else ("piorou", "neg"))
+        comp = {"base": NOME_BASE.get(base, base), "dif": fmt(dif, sinal=True), "veredito": veredito, "classe": classe}
     return {
         "id": rid, "rotulo": rotulo, "tipo": tipo,
         "r100": fmt(r["recall@100"]), "ndcg": fmt(r["ndcg@10"]),
         "novo": fmt(r["recall@100_novo"]), "conhecido": fmt(r["recall@100_conhecido"]),
-        "proj": fmt(r["recall@100_proj_teste"]),
-        "dif_r100": "referência" if eh_f2 else fmt(r.get("dif_F2_recall@100"), sinal=True),
-        "ic_r100": "" if eh_f2 else f"[{fmt(r.get('dif_F2_recall@100_inf'), sinal=True)}; {fmt(r.get('dif_F2_recall@100_sup'), sinal=True)}]",
-        "dif_ndcg": "referência" if eh_f2 else fmt(r.get("dif_F2_ndcg@10"), sinal=True),
-        "classe": "pos" if (not eh_f2 and r.get("dif_F2_recall@100_inf", 0) > 0) else
-                  "neg" if (not eh_f2 and r.get("dif_F2_recall@100_sup", 0) < 0) else "neutro",
+        "proj": fmt(r["recall@100_proj_teste"]), **comp,
     }
 
 
@@ -207,16 +215,19 @@ def tabela_teste(art: Path) -> dict[str, Any] | None:
         return None
     d = pd.read_csv(arq)
     principais = {"B1", "N0", "FT-F2"}
+    topo = float(d["recall@100"].max())
+    bm25 = float(d.loc[d["id"] == "B1", "recall@100"].iloc[0]) if (d["id"] == "B1").any() else None
     linhas = []
     for _, r in d.iterrows():
-        dif = "referência" if r["id"] == "B1" else fmt(r.get("dif_B1_recall@100"), sinal=True)
-        ic = "" if r["id"] == "B1" else f"[{fmt(r.get('dif_B1_recall@100_inf'), sinal=True)}; {fmt(r.get('dif_B1_recall@100_sup'), sinal=True)}]"
+        cor = "#199e70" if r["id"] == "FT-F2" else "#7cc7a8" if r["id"] in ("N5", "H7", "H8") else \
+              "#aab7c4" if r["id"] in ("N0", "N1") else "#e8a17a" if r["id"] != "P0" else "#d9c27a"
         linhas.append({"rotulo": r["metodo"], "principal": r["id"] in principais, "r100": fmt(r["recall@100"]),
                        "ndcg": fmt(r["ndcg@10"]), "novo": fmt(r["recall@100_novo"]),
-                       "conhecido": fmt(r["recall@100_conhecido"]), "dif": dif, "ic": ic,
-                       "classe": "pos" if r.get("dif_B1_recall@100_inf", 0) > 0 else "neg" if r.get("dif_B1_recall@100_sup", 0) < 0 else "neutro"})
+                       "conhecido": fmt(r["recall@100_conhecido"]), "pct": round(100 * r["recall@100"] / topo, 1),
+                       "cor": cor})
     rodado = json.loads((art / "teste" / "RODADO.json").read_text()) if (art / "teste" / "RODADO.json").exists() else {}
-    return {"linhas": linhas, "n": rodado.get("n_consultas"), "quando": str(rodado.get("quando", ""))[:10]}
+    return {"linhas": linhas, "n": rodado.get("n_consultas"), "quando": str(rodado.get("quando", ""))[:10],
+            "bm25_pct": round(100 * bm25 / topo, 1) if bm25 else None, "bm25": fmt(bm25)}
 
 
 def tabela_ann(art: Path) -> dict[str, Any] | None:

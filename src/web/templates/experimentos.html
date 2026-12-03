@@ -8,6 +8,11 @@
   .exp-adendo-popularidade { background: #f4eccf; color: #7a5a00; }
   .exp-dif-pos { color: #12734f; font-weight: 700; } .exp-dif-neg { color: #b3261e; font-weight: 700; } .exp-dif-neutro { color: #565959; }
   .exp-ic { display: block; color: #8a8f91; font-size: 11.5px; }
+  .exp-barra { position: relative; height: 22px; background: #f2f4f5; border-radius: 6px; }
+  .exp-barra span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; }
+  .exp-barra i { position: absolute; top: -3px; bottom: -3px; border-left: 2px dashed #d95926; }
+  .exp-barra b { position: absolute; right: 8px; top: 2px; font-size: 13px; }
+  .exp-base { display: block; color: #8a8f91; font-size: 11.5px; }
   .metricas-tabela tr.exp-principal td:first-child { font-weight: 800; }
   .exp-traj-nome { font-size: 13px; font-weight: 800; fill: #0f1111; }
   .exp-traj-muda { font-size: 11.5px; fill: #565959; }
@@ -41,7 +46,7 @@
       {% if dados.disponivel %}{{ dados.n_rodadas }} variações{% else %}Variações{% endif %} medidas nas
       <strong>14.595 consultas de validação</strong>, com os parâmetros escolhidos na metade
       mais antiga. "Novos" são jogos sem nenhuma review no treino (37% da validação e 52% do teste).
-      Diferenças contra a F2 com bootstrap pareado (1.000 reamostras, IC 95%).
+      Cada variação é comparada com a base de onde saiu (BM25, BGE-M3 base ou F2).
     </p>
   </div>
 </section>
@@ -53,20 +58,22 @@
 {% if dados.teste %}
 <section class="metricas-cartao" aria-labelledby="exp-teste">
   <h2 id="exp-teste" class="metricas-h2">Resultado final no teste ({{ dados.teste.n }} consultas, avaliado uma única vez)</h2>
-  <p class="metricas-sub">Métodos fixados antes de ler o teste. Busca exata. Diferença de Recall@100 contra o BM25 com bootstrap pareado (IC 95%).</p>
+  <p class="metricas-sub">Barra = Recall@100: em quantas buscas o jogo certo apareceu entre os 100 primeiros. A linha tracejada é o BM25 ({{ dados.teste.bm25 }}), o baseline.
+    Todas as diferenças para o BM25 são estatisticamente significativas (bootstrap pareado, IC 95%).</p>
   <div class="tabela-rolagem">
     <table class="metricas-tabela metricas-tabela-compacta">
-      <thead><tr><th>Método</th><th class="num">Recall@100</th><th class="num">NDCG@10</th><th class="num">Jogos novos</th><th class="num">Conhecidos</th><th class="num">Recall@100 × BM25</th></tr></thead>
+      <thead><tr><th>Método</th><th style="width:38%">Recall@100</th><th class="num">NDCG@10</th><th class="num">Jogos novos</th><th class="num">Conhecidos</th></tr></thead>
       <tbody>
       {% for l in dados.teste.linhas %}
-      <tr class="{% if l.principal %}exp-principal linha-principal{% endif %}"><td>{{ l.rotulo }}</td><td class="num">{{ l.r100 }}</td><td class="num">{{ l.ndcg }}</td>
-        <td class="num">{{ l.novo }}</td><td class="num">{{ l.conhecido }}</td>
-        <td class="num"><span class="exp-dif-{{ l.classe }}">{{ l.dif }}</span>{% if l.ic %}<span class="exp-ic">{{ l.ic }}</span>{% endif %}</td></tr>
+      <tr class="{% if l.principal %}exp-principal linha-principal{% endif %}"><td>{{ l.rotulo }}</td>
+        <td><div class="exp-barra"><span style="width:{{ l.pct }}%;background:{{ l.cor }}"></span>{% if dados.teste.bm25_pct %}<i style="left:{{ dados.teste.bm25_pct }}%"></i>{% endif %}<b>{{ l.r100 }}</b></div></td>
+        <td class="num">{{ l.ndcg }}</td><td class="num">{{ l.novo }}</td><td class="num">{{ l.conhecido }}</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
-  <p class="exp-nota">A busca neural só supera o BM25 depois do ajuste ao domínio. O restante da página usa a validação, onde as variações foram comparadas e escolhidas.</p>
+  <p class="exp-nota">À direita da linha tracejada, o método acha o jogo certo mais vezes que o BM25. A busca neural só passa dela depois do ajuste ao domínio.
+    O restante da página usa a validação, onde as variações foram comparadas e escolhidas.</p>
 </section>
 {% endif %}
 
@@ -99,23 +106,23 @@
 
 <section class="metricas-cartao" aria-labelledby="exp-tabela">
   <h2 id="exp-tabela" class="metricas-h2">Todos os métodos e variações</h2>
-  <p class="metricas-sub">Em negrito, as linhas principais. Variações marcadas usam informação extra:
+  <p class="metricas-sub">Em negrito, as linhas principais. A última coluna compara cada linha com a base de onde ela saiu (diferença de Recall@100; menos de 0,005 conta como empate).
+    Variações marcadas usam informação extra:
     <span class="exp-adendo exp-adendo-reviews">reviews</span> até 10 reviews do treino por jogo (jogos novos não têm);
     <span class="exp-adendo exp-adendo-popularidade">popularidade</span> reviews recentes do treino (jogos novos ficam com zero).</p>
   <div class="tabela-rolagem">
     <table class="metricas-tabela metricas-tabela-compacta">
       <thead><tr><th>Método</th><th class="num">Recall@100</th><th class="num">NDCG@10</th><th class="num">Novos</th>
-        <th class="num">Conhecidos</th><th class="num">Projeção no teste</th><th class="num">Recall@100 × F2</th><th class="num">NDCG@10 × F2</th></tr></thead>
+        <th class="num">Conhecidos</th><th class="num">Projeção no teste</th><th class="num">A mudança ajudou?</th></tr></thead>
       <tbody>
       {% for g in dados.grupos %}
-        <tr class="inicio-grupo"><th colspan="8" scope="colgroup">{{ g.titulo }}</th></tr>
+        <tr class="inicio-grupo"><th colspan="7" scope="colgroup">{{ g.titulo }}</th></tr>
         {% for l in g.linhas %}
         <tr class="{% if l.tipo == 'principal' %}exp-principal linha-principal{% endif %}">
           <td>{{ l.rotulo }}{% if l.tipo in ('reviews', 'popularidade') %}<span class="exp-adendo exp-adendo-{{ l.tipo }}">{{ l.tipo }}</span>{% endif %}</td>
           <td class="num">{{ l.r100 }}</td><td class="num">{{ l.ndcg }}</td><td class="num">{{ l.novo }}</td>
           <td class="num">{{ l.conhecido }}</td><td class="num">{{ l.proj }}</td>
-          <td class="num"><span class="exp-dif-{{ l.classe }}">{{ l.dif_r100 }}</span>{% if l.ic_r100 %}<span class="exp-ic">{{ l.ic_r100 }}</span>{% endif %}</td>
-          <td class="num">{{ l.dif_ndcg }}</td>
+          <td class="num">{% if l.base %}<span class="exp-dif-{{ l.classe }}">{{ l.veredito }} ({{ l.dif }})</span><span class="exp-base">sobre {{ l.base }}</span>{% elif l.id == 'B1' %}<span class="exp-dif-neutro">referência</span>{% else %}<span class="exp-dif-neutro">—</span>{% endif %}</td>
         </tr>
         {% endfor %}
       {% endfor %}

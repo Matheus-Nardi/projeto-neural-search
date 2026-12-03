@@ -43,7 +43,8 @@ def test_com_rodadas_mostra_tabela_trajetoria_e_grade(tmp_path: Path) -> None:
     assert r.status_code == 200
     t = r.text
     assert "Do BGE-M3 base à F2" in t and "0,629" in t and "0,381" in t
-    assert "referência" in t                      # a própria F2 na coluna de diferença
-    assert "−0,248" in t                          # BM25 contra a F2, com sinal de menos tipográfico
+    assert "referência" in t                      # o BM25 é a base das comparações
+    assert "melhorou (+0,329)" in t and "sobre BGE-M3 base" in t   # ajuste fino contra o modelo base
+    assert "piorou (−0,081)" in t                 # BGE-M3 base contra o BM25, com sinal de menos tipográfico
     assert "Híbridos: cada BM25" in t
     assert "Reranker" not in t.split("Híbridos: cada BM25")[1]   # sem arquivos do reranker, a seção some
