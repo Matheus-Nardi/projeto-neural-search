@@ -61,7 +61,7 @@
   <input type="text" name="q" value="{{ consulta }}" maxlength="2000" aria-label="Outra busca para explicar neste jogo"
          placeholder="Testar outra busca neste jogo (em inglês)" class="jogo-consulta-input">
   {% if metodo_origem %}<input type="hidden" name="metodo" value="{{ metodo_origem }}">{% endif %}
-  {% if catalogo %}<input type="hidden" name="catalogo" value="com">{% endif %}
+  {% if escolha_catalogo %}<input type="hidden" name="catalogo" value="{{ escolha_catalogo }}">{% endif %}
   <button type="submit" class="btn-acao-primaria">Explicar</button>
 </form>
 {% endmacro %}
@@ -188,8 +188,8 @@
     <div>
       <h2 class="titulo-secao">Texto que a busca lê nas duas versões</h2>
       <p class="comparar-nota">
-        A busca usa a versão <strong>sem reviews</strong> por padrão; a versão com reviews (até 10 reviews do treino mais votadas, teto de 500 caracteres cada)
-        entra quando se escolhe <strong>Com reviews</strong> na página de busca.{% if catalogo %} A busca que trouxe você aqui usou a versão com reviews.{% endif %}
+        <strong>BM25 e TF-IDF</strong> abrem com reviews (até 10 reviews do treino mais votadas, teto de 500 caracteres cada) e o
+        <strong>neural e o híbrido</strong>, sem; a opção <strong>Texto do jogo</strong>, na página de busca, troca entre as duas.{% if catalogo %} A busca que trouxe você aqui usou a versão com reviews.{% endif %}
       </p>
     </div>
     <ul class="seg-legenda" aria-label="Legenda das partes do texto">

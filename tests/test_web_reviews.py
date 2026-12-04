@@ -14,7 +14,7 @@ from src.busca.bm25 import BuscadorBM25
 from src.busca.tfidf import BuscadorTFIDF
 from src.contratos import RegistroBuscadores, Resultado
 from src.web.main import criar_app
-from src.web.reviews import movimento
+from src.web.reviews import VAR_NA_SUBIDA, abre_com_reviews, movimento
 
 JOGOS = [
     # asin, título, texto sem reviews, reviews anexadas, n_reviews_treino
@@ -54,7 +54,8 @@ class _Popularidade:
 
 
 @pytest.fixture()
-def pasta(tmp_path: Path) -> Path:
+def pasta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv(VAR_NA_SUBIDA, "0")  # cada teste decide quando construir os índices
     _catalogo(False).to_parquet(tmp_path / "catalogo.parquet", index=False)
     pd.DataFrame(
         [{"parent_asin": a, "n_treino": n, "posicao": i} for i, (a, *_, n) in enumerate(JOGOS, 1)]
@@ -89,10 +90,34 @@ def test_sem_pasta_com_reviews_a_busca_fica_como_antes(pasta: Path) -> None:
     assert "card-mov" not in html and "catalogo=com" not in html
 
 
-def test_padrao_sem_reviews_tem_controle_e_nenhum_selo(pasta: Path) -> None:
+def test_cada_metodo_abre_no_texto_em_que_vai_melhor() -> None:
+    assert [m for m in ("bm25", "tfidf", "neural", "hibrido") if abre_com_reviews("", m)] == ["bm25", "tfidf"]
+    assert abre_com_reviews("com", "neural") and not abre_com_reviews("sem", "bm25")
+
+
+def test_bm25_abre_com_reviews(pasta: Path) -> None:
+    with TestClient(_app(pasta)) as client:
+        html = client.get(f"/buscar?q={CONSULTA}&metodo=bm25").text
+    assert "resumo-reviews" in html
+    assert 'name="catalogo"' not in html  # padrão não vira escolha: cada método segue o seu
+    assert not re.search(r'href="/jogo/[^"]*catalogo=', html)
+
+
+def test_na_subida_so_os_indices_do_padrao(pasta: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(VAR_NA_SUBIDA)
+    app = _app(pasta, pronto=False)
+    indices = app.state.web.com_reviews
+    assert indices.estado("bm25") == "parado"  # criar o app não constrói nada
+    with TestClient(app):
+        indices.esperar("bm25")
+        indices.esperar("tfidf")
+    assert indices.estado("bm25") == "pronto" and indices.estado("neural") == "parado"
+
+
+def test_escolha_sem_reviews_tem_controle_e_nenhum_selo(pasta: Path) -> None:
     app = _app(pasta, pronto=False)
     with TestClient(app) as client:
-        html = client.get(f"/buscar?q={CONSULTA}&metodo=bm25").text
+        html = client.get(f"/buscar?q={CONSULTA}&metodo=bm25&catalogo=sem").text
     assert "Texto do jogo" in html and "Com reviews" in html
     assert 'class="card-mov' not in html and "resumo-reviews" not in html
     assert app.state.web.com_reviews.estado("bm25") == "parado"  # nada construído à toa
@@ -108,8 +133,8 @@ def test_com_reviews_refaz_a_busca_marca_movimento_e_persiste(pasta: Path) -> No
     assert "card-mov mov-" in html
     assert "resumo-reviews" in html
     assert "+ " not in re.search(r'class="resumo-reviews">(.*?)</p>', html, re.S).group(1)
-    # A escolha segue nos métodos, na barra do topo e nos detalhes do jogo
-    assert "metodo=tfidf&amp;catalogo=com" in html
+    # A escolha segue na barra do topo e nos detalhes; outro método volta ao padrão dele
+    assert "metodo=tfidf&amp;catalogo=com" not in html
     assert '<input type="hidden" name="catalogo" value="com">' in html
     assert re.search(r'href="/jogo/B0RACE0001\?q=[^"]*catalogo=com"', html)
 
@@ -119,7 +144,7 @@ def test_popularidade_desabilita_a_opcao_com_motivo(pasta: Path) -> None:
         html = client.get(f"/buscar?q={CONSULTA}&metodo=popularidade&catalogo=com").text
     assert "segmentado desabilitado" in html and "não lê o texto" in html
     assert 'class="card-mov' not in html
-    assert "metodo=bm25&amp;catalogo=com" in html  # a escolha volta ao trocar de método
+    assert '<input type="hidden" name="catalogo" value="com">' in html
     assert not re.search(r'href="/jogo/[^"]*catalogo=com', html)
 
 
@@ -137,7 +162,7 @@ def test_detalhes_usam_o_mesmo_catalogo_da_busca(pasta: Path) -> None:
     pos = next(r.posicao for r in com.buscar(CONSULTA, 100) if r.parent_asin == "B0RACE0001")
     with TestClient(_app(pasta)) as client:
         html = client.get(f"/jogo/B0RACE0001?q={CONSULTA}&metodo=bm25&catalogo=com").text
-        sem = client.get(f"/jogo/B0RACE0001?q={CONSULTA}&metodo=bm25").text
+        sem = client.get(f"/jogo/B0RACE0001?q={CONSULTA}&metodo=bm25&catalogo=sem").text
 
     bloco = re.search(r'id="explicacao-bm25".*?</section>', html, re.S).group(0)
     assert f"<strong>#{pos}</strong> no top 100" in bloco
@@ -153,3 +178,15 @@ def test_selo_de_movimento() -> None:
     assert movimento(4, 4, 20)["tipo"] == "manteve"
     assert movimento(3, 47, 20) == {"tipo": "entrou", "texto": "entrou", "titulo": "Sem reviews: #47"}
     assert movimento(3, None, 20)["titulo"] == "Sem reviews: fora do top 100"
+
+
+def test_busca_abre_no_neural_quando_ele_existe(pasta: Path) -> None:
+    class _Neural(_Popularidade):
+        nome = "neural"
+
+    app = _app(pasta, pronto=False)
+    assert app.state.web.motores.motor_padrao() == "bm25"
+    app.state.web.motores.registro.registrar(_Neural())
+    assert app.state.web.motores.motor_padrao() == "neural"
+    with TestClient(app) as client:
+        assert '<input type="hidden" name="metodo" value="neural">' in client.get("/").text

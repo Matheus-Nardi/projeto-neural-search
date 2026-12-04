@@ -121,11 +121,11 @@ class GerenciadorMotores:
         ]
 
     def motor_padrao(self) -> str:
-        """Escolhe o motor inicial mais adequado entre os disponíveis."""
-        motores = self.listar_motores()
-        if not motores:
+        """Abre no neural (o recomendado no estudo); sem ele, no primeiro da lista."""
+        nomes = [str(m["nome"]) for m in self.listar_motores()]
+        if not nomes:
             return "demo_falso"
-        return str(motores[0]["nome"])
+        return "neural" if "neural" in nomes else nomes[0]
 
 
 def _descobrir_modulos_busca() -> list[str]:

@@ -1,4 +1,4 @@
-{% set qs_catalogo = "&catalogo=com" if catalogo else "" %}
+{% set qs_catalogo = ("&catalogo=" ~ escolha_catalogo) if escolha_catalogo else "" %}
 <section id="resultados-busca" aria-live="polite"
   {% if situacao_reviews in ("carregando", "parado") %}hx-get="/buscar?q={{ consulta | urlencode }}&metodo={{ metodo_selecionado | urlencode }}{{ qs_catalogo }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
   {% if erro_motor %}
@@ -38,7 +38,7 @@
   <div class="busca-controles">
   <nav class="abas-metodo" aria-label="Método de busca">
     {% for motor in motores %}
-    <a href="/buscar?q={{ consulta | urlencode }}&metodo={{ motor.nome | urlencode }}{{ qs_catalogo }}"
+    <a href="/buscar?q={{ consulta | urlencode }}&metodo={{ motor.nome | urlencode }}"
        class="metodo-{{ motor.nome }}" {% if motor.nome == metodo_selecionado %}aria-current="true"{% endif %}>{{ motor.rotulo }}</a>
     {% endfor %}
   </nav>
@@ -49,7 +49,7 @@
     <span class="catalogo-rotulo">Texto do jogo</span>
     {% if metodo_com_reviews %}
     <span class="segmentado">
-      <a href="{{ url_base }}" class="{% if not catalogo %}ativo{% endif %}"{% if not catalogo %} aria-current="true"{% endif %}>Sem reviews</a>
+      <a href="{{ url_base }}&catalogo=sem" class="{% if not catalogo %}ativo{% endif %}"{% if not catalogo %} aria-current="true"{% endif %}>Sem reviews</a>
       <a href="{{ url_base }}&catalogo=com" class="{% if catalogo %}ativo{% endif %}"{% if catalogo %} aria-current="true"{% endif %}>Com reviews</a>
     </span>
     {% else %}

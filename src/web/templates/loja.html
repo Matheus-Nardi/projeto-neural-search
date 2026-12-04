@@ -4,12 +4,20 @@
 <section class="destaque-loja">
   <div class="destaque-texto">
     <h1>{{ total_jogos | inteiro_fmt }} jogos. Diga o que você quer jogar.</h1>
-    <p>Descreva com suas palavras, em inglês, ou comece por um destes:</p>
+    <p>Descreva com suas palavras{% if exemplos_consulta_pt %}, em inglês ou em português (na busca neural){% else %}, em inglês{% endif %}, ou comece por um destes:</p>
     <div class="atalhos-consulta">
       {% for exemplo in exemplos_consulta %}
       <a class="chip-consulta" href="/buscar?q={{ exemplo | urlencode }}&metodo={{ metodo_selecionado | urlencode }}">{{ exemplo }}</a>
       {% endfor %}
     </div>
+    {% if exemplos_consulta_pt %}
+    <p class="atalhos-rotulo">Em português, com a busca neural:</p>
+    <div class="atalhos-consulta">
+      {% for exemplo in exemplos_consulta_pt %}
+      <a class="chip-consulta" lang="pt-BR" href="/buscar?q={{ exemplo | urlencode }}&metodo=neural">{{ exemplo }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
   </div>
   <div class="leque" aria-hidden="true">
     {% for item in (populares | selectattr("imagem") | rejectattr("categoria_suspeita") | list)[:5] %}

@@ -36,6 +36,7 @@ body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: col
 .destaque-loja .chip-consulta { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.2); color: #fff; }
 .destaque-loja .chip-consulta:hover { background: #fff; color: #0f1111; }
 .atalhos-consulta { gap: 10px; }
+.destaque-loja .atalhos-rotulo { margin: 16px 0 0; font-size: 13px; opacity: .75; }
 .chip-consulta { border-radius: 999px; padding: 8px 15px; font-size: 14px; transition: background-color .15s, color .15s; }
 .leque { position: relative; height: 250px; }
 .leque img { position: absolute; left: 50%; top: 20px; height: 200px; width: 150px; object-fit: contain; background: #fff; border-radius: 10px; padding: 6px; box-shadow: 0 18px 36px rgba(0,0,0,.4); transform-origin: 50% 120%; transform: translateX(calc(-50% + var(--i) * 78px)) translateY(calc(var(--i) * var(--i) * 7px)) rotate(calc(var(--i) * 7deg)); z-index: calc(10 - var(--i)); transition: translate .2s; }

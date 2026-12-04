@@ -13,7 +13,15 @@ EXEMPLOS_CONSULTA = (
     "open world rpg with crafting and deep story",
     "fast arcade racing game with car tuning",
     "cozy farming simulation and pixel art",
-    "tactical strategy base building",
+    "zombie survival co-op",
+)
+
+# Atalhos em português: só abrem na busca neural (os métodos de palavras não casam com o catálogo em inglês).
+# Demonstração: nenhuma consulta em português entrou na avaliação.
+EXEMPLOS_CONSULTA_PT = (
+    "jogo de dança para crianças",
+    "jogo de terror e sobrevivência",
+    "jogo de roubar carros em mundo aberto",
 )
 
 
@@ -32,6 +40,7 @@ def pagina_inicial(
             "populares": populares,
             "limite": limite,
             "exemplos_consulta": EXEMPLOS_CONSULTA,
+            "exemplos_consulta_pt": EXEMPLOS_CONSULTA_PT if "neural" in estado.motores.registro else (),
         }
     )
     return templates.TemplateResponse(request, "loja.html", ctx)

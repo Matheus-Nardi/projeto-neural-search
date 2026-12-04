@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse
 from src.web.dependencias import contexto_base, obter_estado, templates
 from src.web.explicacao import CATALOGO_COM
 from src.web.motores import rotulo_motor
-from src.web.reviews import METODOS_COM_REVIEWS, movimento
+from src.web.reviews import METODOS_COM_REVIEWS, abre_com_reviews, movimento
 from src.web.rotas.loja import EXEMPLOS_CONSULTA
 
 router = APIRouter()
@@ -82,19 +82,22 @@ def buscar_jogos(
 ) -> HTMLResponse:
     """Executa a busca no motor escolhido e renderiza página ou parcial HTMX.
 
-    ``catalogo=com`` troca o índice pelo do catálogo com reviews (T17) e marca em
-    cada card o movimento em relação à mesma busca sem reviews.
+    Sem ``catalogo``, cada método abre no texto em que se saiu melhor
+    (``METODOS_PADRAO_COM``). ``catalogo=com`` ou ``sem`` é a escolha explícita; só
+    em ``com`` os cards marcam o movimento em relação à mesma busca sem reviews.
     """
     estado = obter_estado(request)
     consulta = q.strip()
     indices = estado.com_reviews
     opcao_reviews = bool(indices and indices.disponivel)
-    # A escolha fica guardada mesmo num método sem texto (popularidade) para voltar depois
-    catalogo_pedido = CATALOGO_COM if (catalogo == CATALOGO_COM and opcao_reviews) else ""
+    # A escolha explícita vale para as próximas buscas; trocar de método volta ao padrão dele
+    escolha = catalogo if (catalogo in (CATALOGO_COM, "sem") and opcao_reviews) else ""
     situacao_reviews: str | None = None
     resumo_reviews: dict[str, int] | None = None
 
     metodo_escolhido = metodo.strip() or estado.motores.motor_padrao()
+    usar_com = opcao_reviews and abre_com_reviews(escolha, metodo_escolhido)
+    catalogo_pedido = CATALOGO_COM if usar_com else ""
     erro_motor: str | None = None
     resultados: list[dict[str, Any]] = []
     tempo_ms: float | None = None
@@ -150,9 +153,10 @@ def buscar_jogos(
             "exemplos_consulta": EXEMPLOS_CONSULTA,
             "opcao_reviews": opcao_reviews,
             "catalogo": catalogo_pedido,
+            "escolha_catalogo": escolha,
             "metodo_com_reviews": metodo_escolhido in METODOS_COM_REVIEWS,
             # O link dos cards só leva o catálogo quando ele foi de fato aplicado
-            "catalogo_cards": catalogo_pedido if metodo_escolhido in METODOS_COM_REVIEWS else "",
+            "catalogo_cards": escolha if metodo_escolhido in METODOS_COM_REVIEWS else "",
             "situacao_reviews": situacao_reviews,
             "erro_reviews": indices.erro(metodo_escolhido) if indices else None,
             "resumo_reviews": resumo_reviews,

@@ -59,7 +59,7 @@ O teste termina em março de 2023 porque o volume mensal cai de 38,2 mil avalia�
 
 Fonte: elaborado pelos autores.
 
-Mais da metade das consultas de teste procura um jogo novo, que o método de popularidade não recomenda e que não tem avaliações para enriquecer o texto. A taxa de nota 1 nos jogos também sobe, de 10,8% no treino para 16,2% no teste, e os metadados dos itens são de 2023, posteriores ao treino. A seção 7 trata dessas ameaças.
+Mais da metade das consultas de teste procura um jogo novo, que o método de popularidade não recomenda e que não tem avaliações para enriquecer o texto. A taxa de nota 1 nos jogos também sobe, de 10,8% no treino para 16,2% no teste, e os metadados dos itens são de 2023, posteriores ao treino. A seção 7 trata dos jogos novos e da data dos metadados.
 
 ## Referências desta seção
 

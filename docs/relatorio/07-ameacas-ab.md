@@ -1,72 +1,66 @@
-# 7 Ameaças à validade e proposta de teste A/B
+# 7 Ameaças à validade e teste A/B
 
-> **Status:** aplicada no Google Docs em 01/12 (Figura 7 a inserir).
-> **Convenções:** vírgula decimal; texto impessoal; **[PENDENTE]** marca o que falta. A numeração do quadro e da tabela pode mudar quando as seções 4 a 6 forem escritas.
+> **Status:** reescrita em 03/12, aprovada por Matheus e aplicada no Google Docs. Versão de 01/12: `git show 47242b0:docs/relatorio/07-ameacas-ab.md`. Decisão de Matheus: sem proposta de teste com usuários.
+> **Origem dos números:** Tabela 4, `docs/notas/T11-teste.md`; Tabela 5, `docs/notas/T09.md` e `I01.md`; título apagado no ajustado, `docs/notas/I03b.md`; jogo sem texto, diário de 01/12.
 
-## 7.1 Ameaças à validade
+Esta seção verifica se os resultados são confiáveis: primeiro, se as diferenças entre os métodos podem ser acaso; depois, se podem estar infladas por vazamento de dados, viés ou métrica mal escolhida.
 
-Esta seção responde se os resultados são confiáveis ou podem estar inflados por vazamento de dados, viés ou métrica mal escolhida. O Quadro 6 reúne as principais ameaças e o tratamento dado a cada uma.
+## 7.1 O estudo como teste A/B
 
-**Quadro 6** — Ameaças à validade dos resultados, agrupadas em vazamento, viés e métrica, com o efeito possível e o tratamento adotado
+Um teste A/B compara duas alternativas nas mesmas condições e verifica se a diferença entre elas é maior que a esperada pelo acaso. Este estudo inteiro segue essa lógica: A e B recebem as mesmas 12.085 consultas de teste, pesquisam o mesmo catálogo e são medidos da mesma forma. A Tabela 4 reúne as comparações que sustentam as conclusões.
 
-| Ameaça | Efeito possível | Tratamento |
+**Tabela 4** — Testes A/B do estudo: acertos em cada 100 buscas do teste (Recall@100), diferença B − A e intervalo de confiança de 95%
+
+| Pergunta | A | B | Acertos A → B | Diferença [IC 95%] |
+|---|---|---|---:|---:|
+| O neural pronto vence a busca por palavras? | BM25 | neural original | 39,6 → 32,9 | −6,7 [−7,3; −6,0] |
+| E depois do ajuste fino? | BM25 | neural ajustado | 39,6 → 62,0 | **+22,4** [+21,5; +23,3] |
+| Quanto o ajuste fino acrescenta? | neural original | neural ajustado | 32,9 → 62,0 | **+29,1** [+28,2; +29,8] |
+| Avaliações no texto ajudam o BM25? | BM25 | BM25 com avaliações | 39,6 → 44,0 | +4,4 [+3,9; +4,9] |
+| E ajudam o neural ajustado? | neural ajustado | o mesmo, com avaliações | 62,0 → 61,5 | −0,5 [−0,8; −0,2] |
+| Combinar listas ajuda? | neural ajustado | híbrido de 3 listas | 62,0 → 62,8 | +0,8 [+0,5; +1,0] |
+
+Fonte: elaborado pelos autores.
+
+O intervalo de confiança mostra até onde a diferença poderia variar se as consultas sorteadas fossem outras. Ele é obtido repetindo o cálculo 1.000 vezes com consultas sorteadas do próprio teste (*bootstrap*). Quando não inclui zero, a diferença não é atribuída ao acaso, o que ocorre em todas as linhas. Isso não basta para adotar B: o híbrido ganha menos de 1 acerto em cada 100 buscas e ordena pior os 10 primeiros (ver seção 5).
+
+## 7.2 Os resultados podem estar inflados?
+
+O Quadro 8 resume os riscos, o que foi feito e o que ainda limita as conclusões.
+
+**Quadro 8** — Riscos à confiabilidade dos resultados, tratamento adotado e limitação que permanece
+
+| Risco | O que foi feito | O que permanece |
 |---|---|---|
-| **Vazamento:** informação do futuro no treino | resultados melhores que os de um sistema real | divisão por data; texto dos jogos com avaliações só do treino; parâmetros escolhidos só na validação |
-| **Vazamento:** título do jogo na consulta | acerto por cópia do nome | medido pela remoção do título (Tabela 2) |
-| **Vazamento:** dados posteriores nos atributos dos jogos | metadados são de 2023, e os votos das avaliações incluem os dados após o treino | declarado; não há versão histórica desses campos |
-| **Vazamento:** dados usados no modelo neural | modelo ajustado nas consultas avaliadas | **[PENDENTE]** confirmar o pré-treino e o ajuste do BGE-M3 |
-| **Viés:** popularidade | jogos populares concentram avaliações e ganham mais texto | análise separada de jogos conhecidos e novos; medida de novidade |
-| **Viés:** recorte do catálogo | jogos sem categoria ficam fora, e há itens que não são jogos | mesmo catálogo para todos os métodos; itens suspeitos sinalizados |
-| **Viés:** seleção das consultas | só avaliações positivas, longas e escritas após o uso | declarado; o resultado vale para esse tipo de texto |
-| **Viés:** mudança entre períodos | a nota 1 passa de 10,8% no treino para 16,2% no teste | avaliação no teste, posterior ao ajuste |
-| **Métrica:** um único item relevante | outros jogos adequados contam como erro | métricas usadas para comparar métodos, e não como medida de satisfação |
-| **Métrica:** escolha única de métrica | um método pode vencer em acerto e perder em ordem ou variedade | recuperação, ordenação e qualidade da lista avaliadas juntas |
-| **Métrica:** ajuste repetido na validação | parâmetros adaptados à validação | conferência em outra metade da validação; teste reservado |
+| **Vazamento:** o modelo viu o futuro? | treino só com o passado; teste posterior, medido uma única vez | não se sabe quais textos o BGE-M3 viu antes deste estudo |
+| **Vazamento:** a consulta entrega o nome do jogo? | nome apagado e busca repetida (Tabela 5) | partes do nome e apelidos continuam no texto |
+| **Vazamento:** os dados dos jogos são posteriores? | avaliações no texto somente do treino | descrições e votos das avaliações foram coletados em 2023 |
+| **Viés:** jogos populares são favorecidos? | resultados separados entre jogos novos e conhecidos | o híbrido com popularidade piora nos jogos novos |
+| **Viés:** avaliação é igual a uma busca? | mesmo tipo de consulta para todos os métodos | só textos positivos e longos, escritos após o uso |
+| **Viés:** o catálogo só tem jogos? | mesmo catálogo para todos os métodos | 1,7% dos itens são suspeitos, e jogos sem categoria ficaram de fora |
+| **Métrica:** só um jogo é considerado certo | métricas usadas apenas para comparar métodos | outros jogos adequados contam como erro |
+| **Métrica:** a validação foi usada muitas vezes | métodos fixados antes do teste | os números da validação podem ser otimistas |
 
 Fonte: elaborado pelos autores.
 
-Dois pontos merecem detalhe. No catálogo, um classificador de títulos (n-gramas de caracteres e regressão logística, 92,8% de acurácia) indicou 3.776 jogos entre os itens sem categoria, que acrescentariam cerca de 3% às consultas; os itens com categoria incompleta, entre jogos e consoles, somariam 28%. Eles não foram incluídos para evitar a entrada de acessórios. No sentido oposto, 792 itens do catálogo (1,7%) foram marcados como suspeitos de não serem jogos. Além disso, um mesmo usuário pode ter textos diferentes sobre o mesmo jogo no treino e no teste.
+Dois resultados ajudam a avaliar esses riscos. O acerto do neural ajustado quase não mudou da validação para o teste, de 63 para 62 em cada 100 buscas, sinal de que a escolha na validação não inflou o resultado de forma relevante. Por outro lado, na validação, um jogo sem título nem descrição apareceu em 1º lugar em cerca de 31% das buscas do neural ajustado. Sem texto, o vetor dele é genérico e fica próximo de muitas avaliações. O jogo foi mantido na medição, para não mudar as regras depois de ver o resultado, e retirado apenas da demonstração.
 
-## 7.2 Efeito do título na consulta
+## 7.3 O nome do jogo na consulta faz diferença?
 
-Algumas avaliações usadas como consulta escrevem o nome completo do jogo, o que facilita o acerto. Isso ocorre em 456 consultas de validação (3,1%). Para medir o efeito, o nome foi apagado dessas consultas, e a busca foi repetida. A Tabela 2 mostra o Recall@100, a proporção das consultas em que o jogo correto aparece entre os 100 primeiros.
+Em 456 consultas da validação (3,1%), a avaliação escreve o nome completo do jogo, o que facilita o acerto. A Tabela 5 compara a busca com o nome (A) e sem ele (B).
 
-**Tabela 2** — Recall@100 na validação com o nome do jogo na consulta e depois de apagá-lo
+**Tabela 5** — Acertos em cada 100 buscas da validação (Recall@100), com o nome do jogo na consulta e depois de apagá-lo
 
-| Consultas avaliadas | Método | Com o nome | Sem o nome |
-|---|---|---:|---:|
-| 456 que citam o nome | BM25 | 0,888 | 0,386 |
-| 456 que citam o nome | TF-IDF | 0,897 | 0,360 |
-| Todas (14.595) | BM25 | 0,381 | 0,365 |
-| Todas (14.595) | TF-IDF | 0,360 | 0,343 |
-
-Fonte: elaborado pelos autores.
-
-Sem o nome, o BM25 deixa de encontrar o jogo em cerca de metade das 456 consultas: o acerto passa de 89 para 39 em cada 100. Na média de todas as consultas, a queda é de cerca de 2 pontos percentuais, porque poucas citam o nome. Partes do nome continuam nos textos, de modo que a dependência pode ser maior que a medida. **[PENDENTE]** Repetir a medição com o BGE-M3.
-
-## 7.3 Teste A/B entre métodos
-
-O teste A/B compara duas alternativas, A e B, sobre as mesmas consultas e verifica se a diferença entre elas é maior que a esperada pelo acaso. Para cada consulta, calcula-se a diferença B − A, e um intervalo de confiança de 95% é obtido por reamostragem (*bootstrap*, 1.000 repetições). Quando o intervalo não inclui zero, considera-se que há diferença. A Tabela 3 apresenta as comparações nas 14.595 consultas de validação.
-
-**Tabela 3** — Teste A/B entre os métodos e entre as versões do texto, na validação, com a diferença B − A e o intervalo de confiança de 95%
-
-| A → B | Recall@100 (A → B) | Diferença [IC 95%] | NDCG@10 (A → B) | Diferença [IC 95%] |
-|---|---:|---:|---:|---:|
-| Popularidade → TF-IDF | 0,060 → 0,360 | +0,300 [+0,292; +0,310] | 0,005 → 0,099 | +0,094 [+0,090; +0,098] |
-| TF-IDF → BM25 | 0,360 → 0,381 | +0,021 [+0,017; +0,025] | 0,099 → 0,132 | +0,033 [+0,030; +0,035] |
-| TF-IDF → TF-IDF com avaliações | 0,360 → 0,428 | +0,068 [+0,063; +0,072] | 0,099 → 0,130 | +0,031 [+0,029; +0,034] |
-| BM25 → BM25 com avaliações | 0,381 → 0,449 | +0,068 [+0,063; +0,073] | 0,132 → 0,166 | +0,034 [+0,031; +0,038] |
-| TF-IDF → BM25, ambos com avaliações | 0,428 → 0,449 | +0,021 [+0,017; +0,026] | 0,130 → 0,166 | +0,036 [+0,032; +0,039] |
-| Melhor léxico → BGE-M3 | **[PENDENTE]** | **[PENDENTE]** | **[PENDENTE]** | **[PENDENTE]** |
+| Método | 456 consultas que citam o nome: com → sem | Todas as 14.595 consultas: com → sem |
+|---|---:|---:|
+| TF-IDF | 89,7 → 36,0 | 36,0 → 34,3 |
+| BM25 | 88,8 → 38,6 | 38,1 → 36,5 |
+| Neural original | 79,2 → 30,5 | 30,0 → 28,4 |
 
 Fonte: elaborado pelos autores.
 
-Em todas as comparações medidas, B supera A, e nenhum intervalo inclui zero. O BM25 com avaliações tem os maiores valores. A Figura 7 mostra, na demonstração, se o ganho das avaliações se mantém nos jogos com e sem avaliações no treino.
+O nome pesa muito quando aparece, mas aparece pouco: no total, a queda fica em torno de 2 acertos em cada 100 buscas. O neural ajustado passou por um teste mais rígido, em 3.000 consultas da validação, que apaga da avaliação todas as palavras do título do jogo correto. Ele caiu de 62 para 46 acertos em cada 100 buscas, e o BM25, de 38 para 13. Portanto, a vantagem do neural ajustado não vem de copiar o nome.
 
-**Figura 7** — Página de métricas da demonstração: Recall@100 e NDCG@10 sem e com avaliações (*reviews*), no geral, em jogos conhecidos e em jogos novos, na validação
+## 7.4 Resposta à terceira pergunta
 
-![Resumo da comparação sem e com avaliações.](../figuras/web/06_metricas_resumo.png)
-
-Fonte: elaborado pelos autores.
-
-O ganho vem dos jogos que já tinham avaliações. Nos jogos novos, o texto ampliado piora os dois métodos, e os intervalos de confiança confirmam a queda de Recall@100: −0,016 [−0,021; −0,011] no BM25 e −0,008 [−0,011; −0,005] no TF-IDF. A ressalva é relevante porque 52,1% das consultas de teste procuram jogos novos. **[PENDENTE]** Incluir o método neural e confirmar as comparações no teste. Um experimento com visitantes da plataforma, não realizado, mostraria se as vantagens também aparecem no uso.
+Os resultados são confiáveis **para comparar os métodos**: as diferenças principais são maiores que o acaso, foram medidas em dados posteriores ao treino e se mantêm sem o nome do jogo. Eles não medem a satisfação do usuário nem garantem o mesmo desempenho em buscas curtas, digitadas por visitantes reais.

@@ -9,29 +9,36 @@
   Popularidade & nº de avaliações\\
   TF-IDF & vetor de palavras\\
   BM25 (variante) & índice de palavras\\
-  BGE-M3 & \emph{embedding}\\
-  Híbrido & BM25 e BGE-M3
+  Neural original & \emph{embedding} do BGE-M3\\
+  Neural ajustado & \emph{embedding} após ajuste fino\\
+  Híbrido & BM25 e neural ajustado
  \end{tabular}}};
-\node[base, text width=2.3cm, minimum height=2.1cm] (idx) at (11.8,0) {\textbf{Índice}\\{\scriptsize um por método}};
+\node[base, text width=2.3cm, minimum height=2.1cm] (idx) at (12.1,0) {\textbf{Índice}\\{\scriptsize um por método}};
 \draw[seta] (cat) -- (rep);
 \draw[seta] (rep) -- (idx);
-% Faixa 2: a cada consulta
-\node[entrada, text width=2.9cm, minimum height=1.9cm] (q) at (0,-4.1) {\textbf{Consulta}\\texto livre};
-\node[caixa, text width=2.7cm, minimum height=1.9cm] (qr) at (4.05,-4.1) {\textbf{Representação da consulta}\\{\scriptsize mesmo método do índice}};
-\node[meio, text width=3cm, minimum height=1.9cm] (cand) at (8,-4.1) {\textbf{Geração de candidatos}\\{\scriptsize 46.533 $\rightarrow$ 100 jogos}};
-\node[saida, text width=2.9cm, minimum height=1.9cm] (rank) at (11.8,-4.1) {\textbf{Ranqueamento}\\{\scriptsize ordena os 100; a tela mostra os primeiros}};
+% Faixa 2: a cada consulta; as duas etapas trazem os quatro aspectos da arquitetura
+\newcommand{\aspectos}[4]{{\scriptsize\renewcommand{\arraystretch}{1.15}%
+ \begin{tabular}{@{}>{\bfseries\raggedright\arraybackslash}p{1.45cm}@{\hspace{3pt}}>{\raggedright\arraybackslash}p{2.75cm}@{}}
+  Entrada & #1\\ Prioridade & #2\\ Sinais & #3\\ Custo por item & #4
+ \end{tabular}}}
+\node[entrada, text width=1.6cm, minimum height=1.9cm] (q) at (-0.6,-4.75) {\textbf{Consulta}\\texto livre};
+\node[caixa, text width=2.2cm, minimum height=1.9cm] (qr) at (2.2,-4.75) {\textbf{Representação da consulta}\\{\scriptsize mesmo método do índice}};
+\node[meio, text width=4.3cm, minimum height=3.2cm] (cand) at (6.5,-4.75) {\textbf{Geração de candidatos}\\[3pt]
+ \aspectos{catálogo inteiro: 46.533 jogos}{velocidade e cobertura}{similaridade ou palavras em comum}{baixo}};
+\node[saida, text width=4.3cm, minimum height=3.2cm] (rank) at (11.8,-4.75) {\textbf{Ranqueamento}\\[3pt]
+ \aspectos{100 candidatos}{ordem final da lista}{a mesma pontuação; \emph{reranker} testado à parte}{quase nulo; alto com \emph{reranker}}};
 \draw[seta] (q) -- (qr);
 \draw[seta] (qr) -- (cand);
 \draw[seta] (cand) -- (rank);
-\draw[seta] (idx.south) -- ++(0,-0.75) -| node[rotulo, pos=0.25, above]{comparação} (cand.north);
+\draw[seta] (idx.south) -- ++(0,-0.75) -| node[rotulo, pos=0.25, below]{comparação} (cand.north);
 \node[passo] at (q.north west) {1}; \node[passo] at (qr.north west) {2};
 \node[passo] at (cand.north west) {3}; \node[passo] at (rank.north west) {4};
 \node[rotulo] at (cand.south) [yshift=-9pt] {avaliado pelo Recall@100};
 \node[rotulo] at (rank.south) [yshift=-9pt] {avaliado pelo NDCG@10};
 % Faixas
 \begin{scope}[on background layer]
- \node[draw=borda!45, dashed, rounded corners=5pt, fit={(-1.8,1.75) (13.6,-1.55)}, inner sep=0pt] (f1) {};
- \node[draw=borda!45, dashed, rounded corners=5pt, fit={(-1.8,-2.75) (13.6,-5.75)}, inner sep=0pt] (f2) {};
+ \node[draw=borda!45, dashed, rounded corners=5pt, fit={(-1.8,1.75) (14.5,-1.55)}, inner sep=0pt] (f1) {};
+ \node[draw=borda!45, dashed, rounded corners=5pt, fit={(-1.8,-2.65) (14.5,-7.1)}, inner sep=0pt] (f2) {};
 \end{scope}
 \node[anchor=south west, font=\footnotesize\bfseries, text=borda] at (f1.north west) {Antes da busca (preparado uma vez)};
 \node[anchor=north west, font=\footnotesize\bfseries, text=borda] at (f2.south west) {A cada busca (começa na consulta, passo 1)};
